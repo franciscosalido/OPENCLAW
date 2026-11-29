@@ -385,7 +385,8 @@ class TicketEngine:
             if leg.side is Side.SELL:
                 self._reservations.reserve(plan, leg, oid, quantity, ticket=self._ticket,
                                            origin=origin, source=source)
-            self._orders[oid] = _Order(req, leg, origin, source)
+            declared = leg.side is Side.SELL and plan.untracked(leg)
+            self._orders[oid] = _Order(req, leg, origin, None if declared else source)
             self._receive(self._venue.submit(req, now))
         if self._state == T.WORKING:
             dest = self._destination(plan, now)

@@ -133,6 +133,14 @@ class _Ticket(_Frozen):
     version: PositiveInt = 1
     coverage: Annotated[tuple[CoverageGrant, ...],
                         Field(max_length=4, exclude_if=lambda grants: not grants)] = ()
+    # Vendas que o humano declara sem cobertura rastreada (ADR-0024, Adendo 2, A2.3).
+    untracked_sales: Annotated[tuple[Annotated[Text, AfterValidator(str.upper)], ...],
+                               Field(max_length=4, exclude_if=lambda series: not series)] = ()
+
+    @field_validator("untracked_sales", mode="after")
+    @classmethod
+    def _ordered_declarations(cls, series: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(sorted(series))
 
     @field_validator("coverage", mode="after")
     @classmethod
@@ -145,6 +153,10 @@ class _Ticket(_Frozen):
             raise ValueError("série duplicada")
         if len({(g.series, g.origin) for g in self.coverage}) != len(self.coverage):
             raise ValueError("autorização de cobertura duplicada")
+        if len(set(self.untracked_sales)) != len(self.untracked_sales):
+            raise ValueError("declaração duplicada")
+        if set(self.untracked_sales) - {leg.symbol for leg in self.legs if leg.side is Side.SELL}:
+            raise ValueError("declaração sem venda correspondente")
         return self
 
 

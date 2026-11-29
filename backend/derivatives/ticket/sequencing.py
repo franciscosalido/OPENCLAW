@@ -86,6 +86,10 @@ class LegPlan(NamedTuple):
                         if (sale, buy) == (leg.symbol, source))
         return leg.quantity
 
+    def untracked(self, leg: Leg) -> bool:
+        """Venda declarada sem cobertura rastreada: não depende de compra nem de saldo."""
+        return (leg.symbol, leg.symbol, False) in self.dependencies
+
     def protection_for(self, leg: Leg) -> str:
         """Primeira proteção usada pela venda."""
         return self.protections_for(leg)[0]
@@ -150,6 +154,12 @@ def plan_legs(draft: TicketDraft, position: Position) -> LegPlan:
             if not closing and (a.balance < 0 or b.balance > 0):
                 continue
             candidates[source] = closing
+        if sale.symbol in draft.untracked_sales:
+            if candidates or rows[sale.symbol].balance > 0:
+                raise SequenceRefusal("venda declarada tem cobertura rastreada")
+            dependencies.append((sale.symbol, sale.symbol, False))
+            quotas.append(sale.quantity)
+            continue
         if not candidates and rows[sale.symbol].balance > 0:
             if sale.quantity > free[sale.symbol]:
                 raise SequenceRefusal("saldo livre insuficiente")
@@ -266,8 +276,8 @@ class ReservationBook:
                 raise SequenceRefusal("boleta de origem não parada")
             if self._surplus(account, grant.origin, grant.series) <= 0:
                 raise SequenceRefusal("sobra indisponível")
-        for sale, source, _ in plan.dependencies:
-            if sale == source and self._free_long(plan, sale) <= 0:
+        for sale, source, own in plan.dependencies:
+            if sale == source and own and self._free_long(plan, sale) <= 0:
                 raise SequenceRefusal("saldo livre indisponível")
         occupation = {}
         for leg in plan.legs:
@@ -334,9 +344,12 @@ class ReservationBook:
                 or (account, leg.symbol) in self._frozen or (account, source) in self._frozen):
             return 0, source
         balances = {h.symbol: h.balance for h in plan.position.holdings}
-        closing = balances[source] < 0
+        untracked = plan.untracked(leg)
+        closing = balances[source] < 0 and not untracked
         orders = [o for (a, _), o in self._orders.items() if a == account]
-        if leg.symbol == source:
+        if untracked:
+            free = leg.quantity if origin is None else 0
+        elif leg.symbol == source:
             free = self._free_long(plan, source) if origin is None else 0
         elif origin is None:
             free = self._surplus(account, ticket, source)

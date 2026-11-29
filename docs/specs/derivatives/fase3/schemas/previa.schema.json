@@ -151,6 +151,17 @@
       "title": "Send Deadline",
       "type": "string"
     },
+    "untracked_sales": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "pattern": "^\\S+$",
+        "type": "string"
+      },
+      "maxItems": 4,
+      "title": "Untracked Sales",
+      "type": "array"
+    },
     "version": {
       "default": 1,
       "exclusiveMinimum": 0,
