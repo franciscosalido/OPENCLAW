@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-11-29 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 no PR #206 com NO-GO do revisor por B-1, destravado pelo Adendo 1; decisão D-1 aguardando Francisco; DL4-PR03E2 vem depois.
+**Última atualização:** 2026-11-29 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); próximo: DL4-PR03E1B (cartão pronto), depois DL4-PR03E2.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -154,9 +154,22 @@ de decisão antes de dado real (M4).
 - **Ambiente do Mac:** as 7 falhas da parada vêm de `ALL_PROXY` (proxy SOCKS sem `socksio`),
   provado na base pelo revisor. O portão roda sem `ALL_PROXY` e `all_proxy`; não instalar
   `socksio`.
-- **D-1, aguardando Francisco:** entre boletas, a venda declarada de uma série pode zerar a
-  proteção rastreada de outra boleta, nas duas ordens. «Cobertura rastreada» inclui o livro
-  de reservas ou só a foto? Se incluir, vira cartão próprio (DL4-PR03E1B) antes do E2.
+- **PR #206 integrado em `18007fc` (29/11/2026), GO do revisor** na cabeça `32c284b`.
+- **D-1, decidida por Francisco (29/11/2026):** «cobertura rastreada» **inclui** o que o
+  livro de reservas rastreia das boletas abertas da conta.
+- **DL4-PR03E1B (cartão pronto, aguarda implementador):**
+  `claude/derivativos/cards/DL4-PR03E1B_SUPERCARD.md`, com `DL4-PR03E1B_PROTOTIPO.patch`
+  (`1677954b8334…`, sobre `18007fc`) e `DL4-PR03E1B_verifica.sh` (`95cb9b56206d…`). Só
+  `sequencing.py` em produção (520 linhas, teto 525). Três recusas: D-1 nas duas ordens no
+  livro («venda declarada tem cobertura rastreada» para quem declara; «série com venda
+  declarada em outra boleta» para quem compra); D-2 no plano (série já vendida na foto com
+  par não pode ser declarada); L-3 no SC4. Testes: SC4 reforçado, SC14 e SC15 novos.
+  Esperado: 734 na boleta; 11.758 aprovados, 16 pulados; vermelho com 3 falhas e 731
+  aprovações; 15 arquivos das sete sessões idênticos; 45 mutantes.
+- **Decisão do planejador que Francisco pode vetar (D2 do cartão):** depois de uma venda
+  declarada enviada ou executada, nenhuma boleta da conta compra essa série até a foto
+  nova, o que inclui recomprá-la. A alternativa (o livro abater a compra da posição vendida
+  declarada) é função nova e pede cartão próprio.
 - **Trava de sequência:** o DL4-PR04 não começa antes do DL4-PR03E2. Entre o E1 e o E2 a
   tela mostra a venda declarada sem o aviso de verificação que o Adendo 2 exige.
 - **Implementador:** PR em rascunho antes do primeiro commit; vermelho, depois verde;
