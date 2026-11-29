@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-11-29 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados (`e29dc1a`); prova de uso da tela v3 pendente (Francisco); DL4-PR03E aguarda o Adendo 2 à ADR-0024.
+**Última atualização:** 2026-11-29 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado por Francisco (`fb95fb0`); DL4-PR03E1 (venda declarada sem cobertura rastreada, motor) com cartão escrito; DL4-PR03E2 (visão e tela) vem depois.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -138,13 +138,19 @@ de decisão antes de dado real (M4).
   defeitos de tela achados: a coluna «Guarda da perna» é cortada abaixo de 1.462 px; no
   celular o cartão «Destino» cobre o título; o rótulo do pior resultado encosta na linha do
   equilíbrio. Entram no DL4-PR03E2.
-- **Adendo 2 à ADR-0024:** minuta em
-  `claude/derivativos/cards/ADR-0024_ADENDO_2_MINUTA_2026-11-29.md`. Cobre a cotação antiga
-  (regulariza o DL4-PR03D, que mudou o G1 sem adendo) e a venda sem cobertura rastreada.
-  **Só vale com commit de autoria de Francisco.**
-- **DL4-PR03E:** especificação em `claude/derivativos/cards/DL4-PR03E_ESPECIFICACAO.md`.
-  Dois PRs: E1 (motor) e E2 (visão e tela). Os supercartões ainda não existem; saem com
-  protótipo medido, depois do commit do Adendo 2.
+- **Adendo 2 à ADR-0024:** integrado em `fb95fb0` (PR #205), com autoria de Francisco. Vale.
+- **DL4-PR03E1 (motor):** cartão em `claude/derivativos/cards/DL4-PR03E1_SUPERCARD.md`, com
+  `DL4-PR03E1_PROTOTIPO.patch` (`ebc63f19c104…`) e `DL4-PR03E1_verifica.sh`. Campo
+  `untracked_sales` na boleta; `plan_legs`, livro de reservas e motor aceitam a venda
+  declarada; sessão `bova_descoberta`; G21 e G22. **Não muda guarda, visão, tela nem
+  recibo.** Esperado: 11.756 aprovados, 16 pulados; os 13 arquivos das seis sessões
+  idênticos; vermelho com 17 falhas e 715 aprovações na boleta; 27 mutantes.
+- **Trava de sequência:** o DL4-PR04 não começa antes do DL4-PR03E2. Entre o E1 e o E2 a
+  tela mostra a venda declarada sem o aviso de verificação que o Adendo 2 exige.
+- **Implementador:** PR em rascunho antes do primeiro commit; vermelho, depois verde;
+  `verifica.sh` no Mac e no contêiner, com a saída inteira na descrição do PR.
+- **Revisor:** além do cartão, três ataques pedidos no §8 (concorrência real; compra
+  rejeitada na boleta mista; venda coberta ganhando capacidade por causa de uma declarada).
 - **Risco aceito, registrado:** não há teto de idade; cotação de 24 h só avisa (decisão
   assinada de 25/11/2026). Vai para o texto do Adendo 2.
 - **Consequência a conferir:** com a regra nova, a venda coberta deixa de esperar cotação
