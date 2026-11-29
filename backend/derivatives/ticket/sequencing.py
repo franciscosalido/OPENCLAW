@@ -155,7 +155,9 @@ def plan_legs(draft: TicketDraft, position: Position) -> LegPlan:
                 continue
             candidates[source] = closing
         if sale.symbol in draft.untracked_sales:
-            if candidates or rows[sale.symbol].balance > 0 or sale.symbol in remaining:
+            held = rows[sale.symbol].balance
+            paired = held < 0 and any(short == sale.symbol for _, short in position.pairs)
+            if candidates or held > 0 or paired or sale.symbol in remaining:
                 raise SequenceRefusal("venda declarada tem cobertura rastreada")
             dependencies.append((sale.symbol, sale.symbol, False))
             quotas.append(sale.quantity)
@@ -266,10 +268,27 @@ class ReservationBook:
                         if account == plan.position.account and o.leg.symbol == o.source == symbol)
         return plan.position.unpledged()[symbol] - committed
 
+    def _declared(self, account: str) -> set[str]:
+        """Séries da conta com venda declarada em boleta aberta, ou já enviada ou executada."""
+        used = {(o.ticket, o.leg.symbol) for (a, _), o in self._orders.items()
+                if a == account and o.live + o.filled > 0}
+        return {leg.symbol for (a, t), other in self._plans.items()
+                if a == account
+                for leg in other.legs if leg.side is Side.SELL and other.untracked(leg)
+                and ((a, t) not in self._closed or (t, leg.symbol) in used)}
+
     def _admission(self, plan: LegPlan, ticket: str) -> dict[tuple[str, str, str], int]:
         account = self._check(plan, ticket)
         if self._frozen_in_plan(plan):
             raise SequenceRefusal("série com fato externo; foto nova necessária")
+        declared = {leg.symbol for leg in plan.legs
+                    if leg.side is Side.SELL and plan.untracked(leg)}
+        if any(n > 0 and t != ticket and s in declared
+               for (a, t, s), n in self._occupation.items() if a == account):
+            raise SequenceRefusal("venda declarada tem cobertura rastreada")
+        bought = {leg.symbol for leg in plan.legs if leg.side is Side.BUY}
+        if bought & self._declared(account):
+            raise SequenceRefusal("série com venda declarada em outra boleta")
         balances = {h.symbol: h.balance for h in plan.position.holdings}
         for grant in plan.draft.coverage:
             if grant.origin == ticket or (account, grant.origin) not in self._closed:
