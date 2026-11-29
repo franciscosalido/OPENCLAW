@@ -1,0 +1,40 @@
+diff --git a/backend/derivatives/ticket/sequencing.py b/backend/derivatives/ticket/sequencing.py
+index d0a24d4..3e018dc 100644
+--- a/backend/derivatives/ticket/sequencing.py
++++ b/backend/derivatives/ticket/sequencing.py
+@@ -155,7 +155,7 @@ def plan_legs(draft: TicketDraft, position: Position) -> LegPlan:
+                 continue
+             candidates[source] = closing
+         if sale.symbol in draft.untracked_sales:
+-            if candidates or rows[sale.symbol].balance > 0:
++            if candidates or rows[sale.symbol].balance > 0 or sale.symbol in remaining:
+                 raise SequenceRefusal("venda declarada tem cobertura rastreada")
+             dependencies.append((sale.symbol, sale.symbol, False))
+             quotas.append(sale.quantity)
+diff --git a/tests/unit/derivatives/ticket/test_sequencing.py b/tests/unit/derivatives/ticket/test_sequencing.py
+index 2b714ad..4825d3d 100644
+--- a/tests/unit/derivatives/ticket/test_sequencing.py
++++ b/tests/unit/derivatives/ticket/test_sequencing.py
+@@ -1489,6 +1489,22 @@ def test_sc4_declared_sale_must_have_no_tracked_cover() -> None:
+                   position())
+     short = Position(account="sim", holdings=(holding("A"), holding("B", -5)), pairs=())
+     assert plan_legs(declared(SELL), short).dependencies == (("B", "B", False),)
++    one = Position(account="sim", holdings=(holding("A"), holding("B", 1)), pairs=())
++    with pytest.raises(SequenceRefusal, match=refusal):
++        plan_legs(declared(SELL), one)
++    granted = authorized(declared(SELL), ("A", "T1", 10))
++    with pytest.raises(SequenceRefusal, match=refusal):
++        plan_legs(granted, position())
++    buyback = declared(leg("B", Side.BUY, "1.55"), leg("A", Side.SELL, "1"), series=("A",),
++                       net="5.50", gross="25.50")
++    with pytest.raises(SequenceRefusal, match=refusal):
++        plan_legs(buyback, position(holding("A", 10), holding("B", -10)))
++    four = leg("A", Side.SELL, "1", 4), leg("B", Side.SELL, "1.50", 4)
++    source = authorized(declared(*four, series=("A",), net="-10", gross="10"), ("A", "T1", 4))
++    with pytest.raises(SequenceRefusal, match=refusal):
++        plan_legs(source, position())
++    kept = plan_legs(authorized(draft(four[1], net="-6", gross="6"), ("A", "T1", 4)), position())
++    assert kept.dependencies == (("B", "A", False),) and not kept.untracked(four[1])
+ 
+ 
+ def test_sc5_mixed_ticket_keeps_the_covered_sale_on_its_protection() -> None:
