@@ -1,0 +1,172 @@
+diff --git a/backend/derivatives/ticket/sequencing.py b/backend/derivatives/ticket/sequencing.py
+index 3e018dc..7e1e4b7 100644
+--- a/backend/derivatives/ticket/sequencing.py
++++ b/backend/derivatives/ticket/sequencing.py
+@@ -155,7 +155,9 @@ def plan_legs(draft: TicketDraft, position: Position) -> LegPlan:
+                 continue
+             candidates[source] = closing
+         if sale.symbol in draft.untracked_sales:
+-            if candidates or rows[sale.symbol].balance > 0 or sale.symbol in remaining:
++            held = rows[sale.symbol].balance
++            paired = held < 0 and any(short == sale.symbol for _, short in position.pairs)
++            if candidates or held > 0 or paired or sale.symbol in remaining:
+                 raise SequenceRefusal("venda declarada tem cobertura rastreada")
+             dependencies.append((sale.symbol, sale.symbol, False))
+             quotas.append(sale.quantity)
+@@ -266,10 +268,27 @@ class ReservationBook:
+                         if account == plan.position.account and o.leg.symbol == o.source == symbol)
+         return plan.position.unpledged()[symbol] - committed
+ 
++    def _declared(self, account: str) -> set[str]:
++        """Séries da conta com venda declarada em boleta aberta, ou já enviada ou executada."""
++        used = {(o.ticket, o.leg.symbol) for (a, _), o in self._orders.items()
++                if a == account and o.live + o.filled > 0}
++        return {leg.symbol for (a, t), other in self._plans.items()
++                if a == account
++                for leg in other.legs if leg.side is Side.SELL and other.untracked(leg)
++                and ((a, t) not in self._closed or (t, leg.symbol) in used)}
++
+     def _admission(self, plan: LegPlan, ticket: str) -> dict[tuple[str, str, str], int]:
+         account = self._check(plan, ticket)
+         if self._frozen_in_plan(plan):
+             raise SequenceRefusal("série com fato externo; foto nova necessária")
++        declared = {leg.symbol for leg in plan.legs
++                    if leg.side is Side.SELL and plan.untracked(leg)}
++        if any(n > 0 and t != ticket and s in declared
++               for (a, t, s), n in self._occupation.items() if a == account):
++            raise SequenceRefusal("venda declarada tem cobertura rastreada")
++        bought = {leg.symbol for leg in plan.legs if leg.side is Side.BUY}
++        if bought & self._declared(account):
++            raise SequenceRefusal("série com venda declarada em outra boleta")
+         balances = {h.symbol: h.balance for h in plan.position.holdings}
+         for grant in plan.draft.coverage:
+             if grant.origin == ticket or (account, grant.origin) not in self._closed:
+diff --git a/tests/unit/derivatives/ticket/test_engine.py b/tests/unit/derivatives/ticket/test_engine.py
+index 2b0007f..7608016 100644
+--- a/tests/unit/derivatives/ticket/test_engine.py
++++ b/tests/unit/derivatives/ticket/test_engine.py
+@@ -2490,3 +2490,30 @@ def test_sc13_partial_fill_and_cancel_free_only_the_live_balance(s: Session) ->
+     s.q("B", 5)
+     assert e.orders == {B: O.CANCELLED} and e.state == T.STOPPED
+     assert len(s.submitted()) == 1 and e.gross().executed == D("6.00")
++
++
++def test_sc15_declared_series_and_tracked_purchase_exclude_each_other(s: Session) -> None:
++    """A segunda boleta a confirmar é recusada, fica em rascunho e não envia nada."""
++    sale = leg("A", Side.SELL, "1.00")
++
++    def loose(session: Session) -> TicketEngine:
++        return untracked(session, sale, series=("A",), net="-10", gross="10")
++
++    covered, late = s.new(), loose(s)
++    covered.confirm(s.dec(covered), at(2))
++    with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
++        late.confirm(s.dec(late), at(3))
++    assert late.state == T.DRAFT and s.submitted() == [(A, 10, D("1"), at(2))]
++    assert late.reading(at(3)).refusal == "venda declarada tem cobertura rastreada"
++
++    other = Session()
++    covered, first = other.new(), loose(other)
++    first.confirm(other.dec(first), at(2))
++    with pytest.raises(SequenceRefusal, match="série com venda declarada em outra boleta"):
++        covered.confirm(other.dec(covered), at(3))
++    assert covered.state == T.DRAFT and other.submitted() == [("T2:A:1", 10, D("1.00"), at(2))]
++    assert covered.reading(at(3)).refusal == "série com venda declarada em outra boleta"
++    other.q("A", 4, bid="1.00")
++    assert first.state == T.COMPLETED
++    with pytest.raises(SequenceRefusal, match="série com venda declarada em outra boleta"):
++        covered.confirm(other.dec(covered), at(5))
+diff --git a/tests/unit/derivatives/ticket/test_sequencing.py b/tests/unit/derivatives/ticket/test_sequencing.py
+index 4825d3d..2c25d60 100644
+--- a/tests/unit/derivatives/ticket/test_sequencing.py
++++ b/tests/unit/derivatives/ticket/test_sequencing.py
+@@ -1505,6 +1505,18 @@ def test_sc4_declared_sale_must_have_no_tracked_cover() -> None:
+         plan_legs(source, position())
+     kept = plan_legs(authorized(draft(four[1], net="-6", gross="6"), ("A", "T1", 4)), position())
+     assert kept.dependencies == (("B", "A", False),) and not kept.untracked(four[1])
++    turned = authorized(declared(four[1], four[0], series=("A",), net="-10", gross="10"),
++                        ("A", "T1", 4))
++    assert [item.symbol for item in turned.legs] == ["B", "A"]
++    with pytest.raises(SequenceRefusal, match=refusal):
++        plan_legs(turned, position())
++    rows = (holding("X", 10), holding("A", -10), holding("B"))
++    with pytest.raises(SequenceRefusal, match=refusal):
++        plan_legs(declared(leg("A", Side.SELL, "1"), series=("A",), net="-10", gross="10"),
++                  Position(account="sim", holdings=rows, pairs=(("X", "A"),)))
++    loose = plan_legs(declared(leg("A", Side.SELL, "1"), series=("A",), net="-10", gross="10"),
++                      Position(account="sim", holdings=rows, pairs=(("X", "B"),)))
++    assert loose.dependencies == (("A", "A", False),)
+ 
+ 
+ def test_sc5_mixed_ticket_keeps_the_covered_sale_on_its_protection() -> None:
+@@ -1559,3 +1571,70 @@ def test_sc7_declared_sale_on_an_existing_short_is_not_a_buyback() -> None:
+     book = ReservationBook()
+     book.admit(plan, ticket="T1")
+     assert book.available(plan, SELL, ticket="T1") == 10
++
++
++def test_sc14_book_refuses_a_declared_series_that_another_ticket_tracks() -> None:
++    """Entre boletas e nas duas ordens: série declarada e série de compra não convivem."""
++    sale = leg("A", Side.SELL, "1")
++    loose = plan_legs(declared(sale, series=("A",), net="-10", gross="10"), position())
++    covered = plan_legs(draft(BUY, SELL), position())
++    declared_cover = "venda declarada tem cobertura rastreada"
++    declared_elsewhere = "série com venda declarada em outra boleta"
++    apart = position().model_copy(update={"account": "outra"})
++    loose_apart = plan_legs(loose.draft, apart)
++    covered_apart = plan_legs(covered.draft, apart)
++
++    book = ReservationBook()
++    book.admit(covered, ticket="T1")
++    book.admissible(loose_apart, ticket="T2")
++    with pytest.raises(SequenceRefusal, match=declared_cover):
++        book.admissible(loose, ticket="T2")
++    with pytest.raises(SequenceRefusal, match=declared_cover):
++        book.admit(loose, ticket="T2")
++    book.confirm_buy(covered, BUY, "b1", 4, ticket="T1")
++    book.settle_buy("sim", "T1", "A")
++    book.close("sim", "T1")
++    with pytest.raises(SequenceRefusal, match=declared_cover):
++        book.admissible(loose, ticket="T2")
++
++    book = ReservationBook()
++    book.admit(covered, ticket="T1")
++    book.settle_buy("sim", "T1", "A")
++    book.admit(loose, ticket="T2")
++    assert book.available(loose, sale, ticket="T2") == 10
++
++    book = ReservationBook()
++    book.admit(loose, ticket="T2")
++    book.admissible(loose, ticket="T2")
++    book.admissible(covered_apart, ticket="T1")
++    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
++        book.admissible(covered, ticket="T1")
++    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
++        book.admit(covered, ticket="T1")
++    book.close("sim", "T2")
++    book.admissible(covered, ticket="T1")
++
++    book = ReservationBook()
++    book.admit(loose, ticket="T2")
++    book.reserve(loose, sale, "o1", 10, ticket="T2")
++    book.close("sim", "T2")
++    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
++        book.admissible(covered, ticket="T1")
++    book.confirm_sale("sim", "o1", "s1", 3)
++    book.confirm_release("sim", "o1", 7)
++    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
++        book.admissible(covered, ticket="T1")
++
++    book = ReservationBook()
++    book.admit(loose, ticket="T2")
++    book.reserve(loose, sale, "o1", 10, ticket="T2")
++    book.confirm_release("sim", "o1", 10)
++    book.close("sim", "T2")
++    book.admissible(covered, ticket="T1")
++
++    book = ReservationBook()
++    book.admit(loose, ticket="T2")
++    book.admit(loose, ticket="T3")
++    other = plan_legs(declared(SELL), position())
++    book.admit(other, ticket="T4")
++    assert book.available(loose, sale, ticket="T3") == 10
