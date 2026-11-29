@@ -1505,6 +1505,18 @@ def test_sc4_declared_sale_must_have_no_tracked_cover() -> None:
         plan_legs(source, position())
     kept = plan_legs(authorized(draft(four[1], net="-6", gross="6"), ("A", "T1", 4)), position())
     assert kept.dependencies == (("B", "A", False),) and not kept.untracked(four[1])
+    turned = authorized(declared(four[1], four[0], series=("A",), net="-10", gross="10"),
+                        ("A", "T1", 4))
+    assert [item.symbol for item in turned.legs] == ["B", "A"]
+    with pytest.raises(SequenceRefusal, match=refusal):
+        plan_legs(turned, position())
+    rows = (holding("X", 10), holding("A", -10), holding("B"))
+    with pytest.raises(SequenceRefusal, match=refusal):
+        plan_legs(declared(leg("A", Side.SELL, "1"), series=("A",), net="-10", gross="10"),
+                  Position(account="sim", holdings=rows, pairs=(("X", "A"),)))
+    loose = plan_legs(declared(leg("A", Side.SELL, "1"), series=("A",), net="-10", gross="10"),
+                      Position(account="sim", holdings=rows, pairs=(("X", "B"),)))
+    assert loose.dependencies == (("A", "A", False),)
 
 
 def test_sc5_mixed_ticket_keeps_the_covered_sale_on_its_protection() -> None:
@@ -1559,3 +1571,70 @@ def test_sc7_declared_sale_on_an_existing_short_is_not_a_buyback() -> None:
     book = ReservationBook()
     book.admit(plan, ticket="T1")
     assert book.available(plan, SELL, ticket="T1") == 10
+
+
+def test_sc14_book_refuses_a_declared_series_that_another_ticket_tracks() -> None:
+    """Entre boletas e nas duas ordens: série declarada e série de compra não convivem."""
+    sale = leg("A", Side.SELL, "1")
+    loose = plan_legs(declared(sale, series=("A",), net="-10", gross="10"), position())
+    covered = plan_legs(draft(BUY, SELL), position())
+    declared_cover = "venda declarada tem cobertura rastreada"
+    declared_elsewhere = "série com venda declarada em outra boleta"
+    apart = position().model_copy(update={"account": "outra"})
+    loose_apart = plan_legs(loose.draft, apart)
+    covered_apart = plan_legs(covered.draft, apart)
+
+    book = ReservationBook()
+    book.admit(covered, ticket="T1")
+    book.admissible(loose_apart, ticket="T2")
+    with pytest.raises(SequenceRefusal, match=declared_cover):
+        book.admissible(loose, ticket="T2")
+    with pytest.raises(SequenceRefusal, match=declared_cover):
+        book.admit(loose, ticket="T2")
+    book.confirm_buy(covered, BUY, "b1", 4, ticket="T1")
+    book.settle_buy("sim", "T1", "A")
+    book.close("sim", "T1")
+    with pytest.raises(SequenceRefusal, match=declared_cover):
+        book.admissible(loose, ticket="T2")
+
+    book = ReservationBook()
+    book.admit(covered, ticket="T1")
+    book.settle_buy("sim", "T1", "A")
+    book.admit(loose, ticket="T2")
+    assert book.available(loose, sale, ticket="T2") == 10
+
+    book = ReservationBook()
+    book.admit(loose, ticket="T2")
+    book.admissible(loose, ticket="T2")
+    book.admissible(covered_apart, ticket="T1")
+    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
+        book.admissible(covered, ticket="T1")
+    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
+        book.admit(covered, ticket="T1")
+    book.close("sim", "T2")
+    book.admissible(covered, ticket="T1")
+
+    book = ReservationBook()
+    book.admit(loose, ticket="T2")
+    book.reserve(loose, sale, "o1", 10, ticket="T2")
+    book.close("sim", "T2")
+    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
+        book.admissible(covered, ticket="T1")
+    book.confirm_sale("sim", "o1", "s1", 3)
+    book.confirm_release("sim", "o1", 7)
+    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
+        book.admissible(covered, ticket="T1")
+
+    book = ReservationBook()
+    book.admit(loose, ticket="T2")
+    book.reserve(loose, sale, "o1", 10, ticket="T2")
+    book.confirm_release("sim", "o1", 10)
+    book.close("sim", "T2")
+    book.admissible(covered, ticket="T1")
+
+    book = ReservationBook()
+    book.admit(loose, ticket="T2")
+    book.admit(loose, ticket="T3")
+    other = plan_legs(declared(SELL), position())
+    book.admit(other, ticket="T4")
+    assert book.available(loose, sale, ticket="T3") == 10

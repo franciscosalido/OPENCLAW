@@ -2490,3 +2490,30 @@ def test_sc13_partial_fill_and_cancel_free_only_the_live_balance(s: Session) -> 
     s.q("B", 5)
     assert e.orders == {B: O.CANCELLED} and e.state == T.STOPPED
     assert len(s.submitted()) == 1 and e.gross().executed == D("6.00")
+
+
+def test_sc15_declared_series_and_tracked_purchase_exclude_each_other(s: Session) -> None:
+    """A segunda boleta a confirmar é recusada, fica em rascunho e não envia nada."""
+    sale = leg("A", Side.SELL, "1.00")
+
+    def loose(session: Session) -> TicketEngine:
+        return untracked(session, sale, series=("A",), net="-10", gross="10")
+
+    covered, late = s.new(), loose(s)
+    covered.confirm(s.dec(covered), at(2))
+    with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
+        late.confirm(s.dec(late), at(3))
+    assert late.state == T.DRAFT and s.submitted() == [(A, 10, D("1"), at(2))]
+    assert late.reading(at(3)).refusal == "venda declarada tem cobertura rastreada"
+
+    other = Session()
+    covered, first = other.new(), loose(other)
+    first.confirm(other.dec(first), at(2))
+    with pytest.raises(SequenceRefusal, match="série com venda declarada em outra boleta"):
+        covered.confirm(other.dec(covered), at(3))
+    assert covered.state == T.DRAFT and other.submitted() == [("T2:A:1", 10, D("1.00"), at(2))]
+    assert covered.reading(at(3)).refusal == "série com venda declarada em outra boleta"
+    other.q("A", 4, bid="1.00")
+    assert first.state == T.COMPLETED
+    with pytest.raises(SequenceRefusal, match="série com venda declarada em outra boleta"):
+        covered.confirm(other.dec(covered), at(5))
