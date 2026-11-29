@@ -128,8 +128,10 @@ de decisão antes de dado real (M4).
 - **Entra no DL4-PR03E, como reforço de teste (L-1 do revisor):** G21, perna A em leilão e
   fresca, perna B com 16 s, [compra, venda] → BLOCKED («leilão», «cotação antiga»); e G22,
   a ordem inversa → BLOCKED («cotação antiga», «leilão»). Medidos na `main` `e29dc1a`.
-- **Aguarda decisão de Francisco (S-1 do revisor):** a idade antiga fica sempre em laranja,
-  mesmo quando a perna está bloqueada por outro motivo? Se sim, entra no DL4-PR03E.
+- **S-1 do revisor, aceito por Francisco em 29/11/2026** (ele respondeu repetindo a
+  recomendação do planejador; lido como «sim»): a idade antiga fica sempre em laranja, e o
+  marca-texto fica só na coluna «Guarda da perna». Entra no DL4-PR03E; muda o S13 e os
+  SHA-256 das telas.
 - **Risco aceito, registrado:** não há teto de idade; cotação de 24 h só avisa (decisão
   assinada de 25/11/2026). Vai para o texto do Adendo 2.
 - **Consequência a conferir:** com a regra nova, a venda coberta deixa de esperar cotação
