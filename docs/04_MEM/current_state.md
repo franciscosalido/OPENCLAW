@@ -132,6 +132,19 @@ de decisão antes de dado real (M4).
   recomendação do planejador; lido como «sim»): a idade antiga fica sempre em laranja, e o
   marca-texto fica só na coluna «Guarda da perna». Entra no DL4-PR03E; muda o S13 e os
   SHA-256 das telas.
+- **Prova de uso da tela v3 (29/11/2026):** Francisco delegou a conferência ao planejador.
+  Lidas no navegador as três telas da `main` `e29dc1a`: as 18 respostas do gabarito estão na
+  tela. **Não é prova com humano**; fica registrada como conferência de conteúdo. Três
+  defeitos de tela achados: a coluna «Guarda da perna» é cortada abaixo de 1.462 px; no
+  celular o cartão «Destino» cobre o título; o rótulo do pior resultado encosta na linha do
+  equilíbrio. Entram no DL4-PR03E2.
+- **Adendo 2 à ADR-0024:** minuta em
+  `claude/derivativos/cards/ADR-0024_ADENDO_2_MINUTA_2026-11-29.md`. Cobre a cotação antiga
+  (regulariza o DL4-PR03D, que mudou o G1 sem adendo) e a venda sem cobertura rastreada.
+  **Só vale com commit de autoria de Francisco.**
+- **DL4-PR03E:** especificação em `claude/derivativos/cards/DL4-PR03E_ESPECIFICACAO.md`.
+  Dois PRs: E1 (motor) e E2 (visão e tela). Os supercartões ainda não existem; saem com
+  protótipo medido, depois do commit do Adendo 2.
 - **Risco aceito, registrado:** não há teto de idade; cotação de 24 h só avisa (decisão
   assinada de 25/11/2026). Vai para o texto do Adendo 2.
 - **Consequência a conferir:** com a regra nova, a venda coberta deixa de esperar cotação
