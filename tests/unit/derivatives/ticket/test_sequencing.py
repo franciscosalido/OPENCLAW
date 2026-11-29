@@ -1450,3 +1450,96 @@ def test_d4_two_buybacks_cannot_dispose_of_the_same_ten_wings() -> None:
     assert book.available(plan, a, ticket="T2") == 0
     with pytest.raises(SequenceRefusal, match="reserva indisponível"):
         book.reserve(plan, a, "second-sale", 1, ticket="T2")
+
+
+def declared(*legs: Leg, series: tuple[str, ...] = ("B",), net: str = "-15",
+             gross: str = "15") -> TicketDraft:
+    """Boleta com venda declarada sem cobertura rastreada."""
+    return TicketDraft.model_validate(dict(draft(*legs, net=net, gross=gross))
+                                      | {"untracked_sales": series})
+
+
+def test_sc3_declared_sale_is_planned_without_a_source() -> None:
+    """A venda declarada entra no plano sem compra nem saldo; a não declarada segue recusada."""
+    plan = plan_legs(declared(SELL), position())
+    assert (plan.legs, plan.dependencies, plan.quotas) == ((SELL,), (("B", "B", False),), (10,))
+    assert plan.untracked(SELL) and plan.protections_for(SELL) == ("B",)
+    assert plan.quota(SELL, "B") == 10
+    with pytest.raises(SequenceRefusal, match="pareamento ausente ou ambíguo"):
+        plan_legs(draft(SELL, net="-15", gross="15"), position())
+    covered = plan_legs(draft(BUY, SELL), position())
+    assert not covered.untracked(SELL) and covered.dependencies == (("B", "A", False),)
+    own = plan_legs(draft(leg("A", Side.SELL, "1"), net="-10", gross="10"),
+                    position(holding("A", 10), holding("B")))
+    assert not own.untracked(own.legs[0]) and own.dependencies == (("A", "A", True),)
+
+
+def test_sc4_declared_sale_must_have_no_tracked_cover() -> None:
+    """Declarar venda que o plano cobre, ou que vende saldo próprio, é contradição e recusa."""
+    refusal = "venda declarada tem cobertura rastreada"
+    with pytest.raises(SequenceRefusal, match=refusal):
+        plan_legs(declared(BUY, SELL, net="-5", gross="25"), position())
+    with pytest.raises(SequenceRefusal, match=refusal):
+        plan_legs(declared(SELL), position(holding("A"), holding("B", 10)))
+    with pytest.raises(SequenceRefusal, match=refusal):
+        plan_legs(declared(leg("A", Side.SELL, "1"), series=("A",), net="-10", gross="10"),
+                  position(holding("A", 10), holding("B", -10)))
+    with pytest.raises(SequenceRefusal, match="posição ausente ou duplicada"):
+        plan_legs(declared(leg("Z", Side.SELL, "1"), series=("Z",), net="-10", gross="10"),
+                  position())
+    short = Position(account="sim", holdings=(holding("A"), holding("B", -5)), pairs=())
+    assert plan_legs(declared(SELL), short).dependencies == (("B", "B", False),)
+
+
+def test_sc5_mixed_ticket_keeps_the_covered_sale_on_its_protection() -> None:
+    """Na boleta mista, só a venda declarada fica sem fonte; a coberta segue presa à compra."""
+    other = leg("C", Side.SELL, "0.80")
+    rows = position(holding("A"), holding("B"), holding("C"))
+    plan = plan_legs(declared(BUY, SELL, other, series=("C",), net="-13", gross="33"), rows)
+    assert plan.dependencies == (("B", "A", False), ("C", "C", False))
+    assert (plan.untracked(SELL), plan.untracked(other)) == (False, True)
+    book = ReservationBook()
+    book.admit(plan, ticket="T1")
+    assert (book.available(plan, SELL, ticket="T1"),
+            book.available(plan, other, ticket="T1")) == (0, 10)
+    book.confirm_buy(plan, BUY, "b1", 4, ticket="T1")
+    assert (book.available(plan, SELL, ticket="T1"),
+            book.available(plan, other, ticket="T1")) == (4, 10)
+
+
+def test_sc6_book_gives_a_declared_sale_its_own_quantity_and_nothing_else() -> None:
+    """A venda declarada reserva até a própria quantidade e não toca outras boletas."""
+    sale = leg("B", Side.SELL, "1.50", 9, 3)
+    plan = plan_legs(declared(sale, net="-13.50", gross="13.50"), position())
+    book = ReservationBook()
+    book.admit(plan, ticket="T2")
+    assert book.available(plan, sale, ticket="T2") == 9
+    assert book.available(plan, sale, ticket="T2", origin="T1") == 0
+    with pytest.raises(SequenceRefusal, match="reserva indisponível"):
+        book.reserve(plan, sale, "big", 12, ticket="T2")
+    with pytest.raises(SequenceRefusal, match="reserva indisponível"):
+        book.reserve(plan, sale, "odd", 4, ticket="T2")
+    book.reserve(plan, sale, "o1", 6, ticket="T2")
+    assert book.available(plan, sale, ticket="T2") == 3
+    book.confirm_sale("sim", "o1", "s1", 2)
+    book.confirm_release("sim", "o1", 4)
+    assert book.available(plan, sale, ticket="T2") == 6
+    covered = plan_legs(draft(BUY, SELL), position())
+    book.admit(covered, ticket="T1")
+    assert book.available(covered, SELL, ticket="T1") == 0
+    book.confirm_buy(covered, BUY, "b1", 10, ticket="T1")
+    assert book.available(covered, SELL, ticket="T1") == 10
+    assert book.available(plan, sale, ticket="T2") == 6
+    book.freeze("sim", "B")
+    assert book.available(plan, sale, ticket="T2") == 0
+    with pytest.raises(SequenceRefusal, match="série com fato externo"):
+        book.admissible(plan, ticket="T2")
+
+
+def test_sc7_declared_sale_on_an_existing_short_is_not_a_buyback() -> None:
+    """Com saldo já vendido e sem par, a venda declarada soma a própria quantidade."""
+    short = Position(account="sim", holdings=(holding("A"), holding("B", -5)), pairs=())
+    plan = plan_legs(declared(SELL), short)
+    book = ReservationBook()
+    book.admit(plan, ticket="T1")
+    assert book.available(plan, SELL, ticket="T1") == 10

@@ -330,8 +330,9 @@ def test_v1_preview_serialization_schema_matches_published_bytes() -> None:
     assert schema["type"] == "object" and schema["additionalProperties"] is False
     assert sorted(schema["properties"]) == [
         "coverage", "digest", "environment", "gross_cap", "legs", "net_limit", "order_validity",
-        "partial_exposure", "quote_snapshot_id", "send_deadline", "version",
+        "partial_exposure", "quote_snapshot_id", "send_deadline", "untracked_sales", "version",
     ]
+    assert schema["properties"]["untracked_sales"]["maxItems"] == 4
     assert schema["required"] == [
         "legs", "net_limit", "gross_cap", "send_deadline", "order_validity", "quote_snapshot_id",
         "partial_exposure", "digest",
@@ -341,7 +342,7 @@ def test_v1_preview_serialization_schema_matches_published_bytes() -> None:
     assert TicketDraft.model_json_schema(mode="serialization")["additionalProperties"] is False
     generated = (json.dumps(schema, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
     assert sha256(generated).hexdigest() == (
-        "a1c0bed2054e0f6af4885fadab8eb2668c739ff6541cf7fb57661b3c48620a2d")
+        "ac6abc79643a7c20b9569be57e5f78648fdb3fec5953ea90bc1558dfe2f861a6")
     root = Path(__file__).resolve().parents[4]
     assert (root / "docs/specs/derivatives/fase3/schemas/previa.schema.json").read_bytes() == (
         generated)
@@ -436,3 +437,51 @@ def test_g3_refuses_old_version_before_importing_v2_only_symbols(tmp_path: Path)
                          capture_output=True, text=True, timeout=30, check=False)
     assert run.returncode == 1
     assert run.stderr.splitlines()[-1] == f"ImportError: {_PYDANTIC_REQUIRED}"
+
+
+def sale_draft(*declared: str) -> TicketDraft:
+    """Compra A e vende B; a declaração entra como o humano a escreveria."""
+    legs = (leg("A"), leg("B", Side.SELL))
+    return TicketDraft.model_validate(dict(draft()) | {"legs": legs, "untracked_sales": declared})
+
+
+def test_sc1_declaration_is_normalized_and_must_name_a_sale() -> None:
+    """A declaração vira maiúscula e ordenada; só nomeia venda da própria boleta."""
+    assert draft().untracked_sales == () and sale_draft("b").untracked_sales == ("B",)
+    four = tuple(leg(s, Side.SELL) for s in "DCBA")
+    many = TicketDraft.model_validate(dict(draft()) | {"legs": four,
+                                                      "untracked_sales": ("d", "a", "C", "b")})
+    assert many.untracked_sales == ("A", "B", "C", "D")
+    for declared, reason in ((("A",), "declaração sem venda correspondente"),
+                             (("Z",), "declaração sem venda correspondente"),
+                             (("B", "b"), "declaração duplicada")):
+        with pytest.raises(ValidationError, match=reason):
+            sale_draft(*declared)
+    for bad in (("",), ("B C",), (7,), "B", None):
+        with pytest.raises(ValidationError):
+            TicketDraft.model_validate(dict(sale_draft()) | {"untracked_sales": bad})
+    with pytest.raises(ValidationError):
+        TicketDraft.model_validate(dict(many) | {"untracked_sales": ("A", "B", "C", "D", "E")})
+    with pytest.raises(ValidationError):
+        sale_draft("B").untracked_sales = ()
+
+
+def test_sc2_declaration_is_signed_and_absent_when_empty() -> None:
+    """Sem declaração, bytes e resumo são os de antes; com ela, entram no que o clique assina."""
+    plain, declared = preview(sale_draft()), preview(sale_draft("B"))
+    assert "untracked_sales" not in plain.model_dump()
+    assert b"untracked_sales" not in canonical_bytes(plain)
+    assert canonical_bytes(declared).endswith(b',"untracked_sales":["B"]}')
+    assert canonical_bytes(declared).replace(b',"untracked_sales":["B"]', b"") == (
+        canonical_bytes(plain))
+    assert plain.digest != declared.digest
+    assert declared.model_dump(mode="json")["untracked_sales"] == ["B"]
+    again = Preview.model_validate_json(declared.model_dump_json(exclude={"digest"}))
+    assert again.untracked_sales == ("B",) and again.digest == declared.digest
+    from backend.derivatives.ticket.receipt import Receipt
+
+    receipt = Receipt()
+    receipt.append_preview(TIME, plain)
+    receipt.append_preview(TIME, declared)
+    first, second = (json.loads(event.payload)["preview"] for event in receipt.events)
+    assert "untracked_sales" not in first and second["untracked_sales"] == ["B"]
