@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-11-29 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); próximo: DL4-PR03E1B (cartão pronto), depois DL4-PR03E2.
+**Última atualização:** 2026-11-29 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B no PR #207 com NO-GO do revisor por B-2, destravado pelo Adendo 1 (opção (a) de Francisco); depois DL4-PR03E2.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -170,6 +170,20 @@ de decisão antes de dado real (M4).
   declarada enviada ou executada, nenhuma boleta da conta compra essa série até a foto
   nova, o que inclui recomprá-la. A alternativa (o livro abater a compra da posição vendida
   declarada) é função nova e pede cartão próprio.
+- **PR #207, NO-GO do revisor na cabeça `130e7a1` (29/11/2026), por B-2:** a série vendida
+  coberta numa boleta podia ser declarada em outra, nas duas ordens, e a conta travava na
+  foto seguinte. Erro do planejador: o §0.1 do cartão dizia «coberta», a regra só olhava a
+  compra, e o SC11 do E1 prendia a convivência. **Francisco decidiu a opção (a):** o §0.1
+  vale como escrito.
+- **Adendo 1 ao E1B (emitido, aguarda implementador):**
+  `claude/derivativos/cards/DL4-PR03E1B_ADENDO_1.md`, com `DL4-PR03E1B_ADENDO_1.patch`
+  (`4bd103584943…`, sobre `130e7a1`) e `DL4-PR03E1B_verifica_v2.sh` (`bea5020a13b4…`).
+  `_declared` vira `_sold(account, declared)`; `sequencing.py` em 521 linhas, teto 530.
+  SC11 invertido (nome novo), SC6 ajustado, SC16 novo. Esperado: 735 na boleta; 11.759
+  aprovados, 16 pulados; vermelho com 3 falhas e 732 aprovações; 15 arquivos idênticos; 51
+  mutantes.
+- **Pendência nova (N-1 do revisor):** `confirm_buy` sem `admit` registra compra sem
+  ocupação; sem caminho de produção. Cartão futuro: recusar, como o `settle_buy`.
 - **Trava de sequência:** o DL4-PR04 não começa antes do DL4-PR03E2. Entre o E1 e o E2 a
   tela mostra a venda declarada sem o aviso de verificação que o Adendo 2 exige.
 - **Implementador:** PR em rascunho antes do primeiro commit; vermelho, depois verde;
