@@ -47,7 +47,12 @@ def quote(symbol: str = "A", bid: str | None = ".95", ask: str | None = "1", bs:
      ("cotação antiga", "spread aberto", "pouca profundidade")),
     ([quote(age=16), quote("B", age=86400)], [BUY, SELL], "CAUTION",
      ("cotação antiga", "cotação antiga")),
-], ids="G1 G2 G3 G4 G5 G6 G7 G8 G8-sell G9 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20".split())
+    ([quote(phase="AUCTION"), quote("B", age=16)], [BUY, SELL], "BLOCKED",
+     ("leilão", "cotação antiga")),
+    ([quote(age=16), quote("B", phase="AUCTION")], [BUY, SELL], "BLOCKED",
+     ("cotação antiga", "leilão")),
+], ids=("G1 G2 G3 G4 G5 G6 G7 G8 G8-sell G9 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20 "
+        "G21 G22").split())
 def test_book(photos: list[QuoteEvent], legs: list[Leg], level: str,
               reasons: tuple[str, ...]) -> None:
     """Somente o lado executável exige profundidade."""

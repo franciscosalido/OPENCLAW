@@ -27,7 +27,7 @@ from config.ticket_sim_config_model import load_ticket_sim_config
 from tests.unit.derivatives.ticket.test_guards import NOW, CLOSE, quote
 from tests.unit.derivatives.ticket.test_models import PRICE
 from tests.unit.derivatives.ticket.test_sequencing import (
-    BUY, SELL, authorized, close_plan, draft, holding, leg, position, sale_only,
+    BUY, SELL, authorized, declared, close_plan, draft, holding, leg, position, sale_only,
     open_butterfly, shared_source_plan, unwind_butterfly, wing_draft, wing_photo,
 )
 from tests.unit.derivatives.ticket.test_trigger import SPEC, trade
@@ -2398,3 +2398,95 @@ def test_progress_s6_partial_single_leg_close_has_unwind_label(s: Session) -> No
     s.q("A", 4)
     assert e.state is T.STOPPED and e.label == "Parada · desmontagem parcial"
     assert e.legs() == (("A", Side.SELL, 4, 2, 0, D("1.0000")),)
+
+
+def untracked(s: Session, *legs: Leg, series: tuple[str, ...] = ("B",), net: str = "-15",
+              gross: str = "15", pos: Position | None = None) -> TicketEngine:
+    """Propõe uma boleta com venda declarada sem cobertura rastreada."""
+    e = s.engine(f"T{len(s.receipts) + 1}", pos or position())
+    d = declared(*legs, series=series, net=net, gross=gross)
+    e.propose(d.model_copy(update=dict(send_deadline=END, order_validity=CLOSE)), NOW)
+    return e
+
+
+def test_sc8_declared_sale_leaves_at_confirmation_and_is_recorded(s: Session) -> None:
+    """A venda declarada sai no instante da confirmação; prévia e ordem registram o fato."""
+    e = untracked(s, SELL)
+    assert e.preview is not None and e.preview.partial_exposure == 0
+    assert e.preview.untracked_sales == ("B",)
+    e.confirm(s.dec(e), at(2))
+    assert e.state == T.WORKING and e.orders == {B: O.LIVE}
+    assert s.submitted() == [(B, 10, D("1.50"), at(2))]
+    s.q("B", 3, bid="1.50")
+    assert e.state == T.COMPLETED and e.orders == {B: O.FILLED}
+    rows = [(event.kind.value, json.loads(event.payload)) for event in s.receipts[0].events]
+    assert [kind for kind, _ in rows] == ["preview", "confirm", "start", "venue_live",
+                                          "venue_fill", "complete"]
+    assert rows[0][1]["preview"]["untracked_sales"] == ["B"]
+    assert rows[3][1]["protection"] is None and "protection" in rows[3][1]
+    assert rows[5][1]["gross"] == {"signed": "15.00", "executed": "15.00", "projected": "15.00"}
+
+
+def test_sc9_undeclared_sale_is_still_refused_and_leaves_no_preview(s: Session) -> None:
+    """Sem declaração, a venda sem par segue recusada e a boleta nem chega a ter prévia."""
+    e = s.engine("T1", position())
+    plain = draft(SELL, net="-15", gross="15").model_copy(
+        update=dict(send_deadline=END, order_validity=CLOSE))
+    with pytest.raises(SequenceRefusal, match="pareamento ausente ou ambíguo"):
+        e.propose(plain, NOW)
+    assert e.preview is None and not s.receipts[0].events and not s.submitted()
+    with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
+        untracked(s, BUY, SELL, net="-5", gross="25")
+
+
+def test_sc10_mixed_ticket_sends_the_declared_sale_and_holds_the_covered_one(s: Session) -> None:
+    """Compra e venda declarada saem juntas; a venda coberta espera a execução da compra."""
+    other = leg("C", Side.SELL, "0.80")
+    s.step(quote("C", bid=".75", ask=".85", bs=50, size=50).model_copy(update={"ts": at(1.5)}))
+    e = untracked(s, BUY, SELL, other, series=("C",), net="-13", gross="33",
+                  pos=position(holding("A"), holding("B"), holding("C")))
+    assert e.preview is not None and e.preview.partial_exposure == D("10")
+    e.confirm(s.dec(e), at(2))
+    assert s.submitted() == [(A, 10, D("1"), at(2)), ("T1:C:1", 10, D("0.80"), at(2))]
+    assert B not in e.orders
+    s.q("A", 3, ask="1")
+    assert e.orders[A] == O.FILLED and s.submitted()[-1] == (B, 10, D("1.50"), at(3))
+
+
+def test_sc11_declared_sale_of_another_ticket_never_uses_this_tickets_protection(
+        s: Session) -> None:
+    """Duas boletas na mesma série: a declarada sai sozinha; a coberta ainda espera a compra."""
+    covered = s.new()
+    loose = untracked(s, SELL)
+    covered.confirm(s.dec(covered), at(2))
+    loose.confirm(s.dec(loose), at(2))
+    assert s.submitted() == [(A, 10, D("1"), at(2)), ("T2:B:1", 10, D("1.50"), at(2))]
+    s.q("B", 3, bid="1.50", size=10)
+    assert loose.state == T.COMPLETED and covered.orders == {A: O.LIVE}
+    assert len(s.submitted()) == 2
+    s.q("A", 4, ask="1")
+    assert s.submitted()[-1] == (B, 10, D("1.50"), at(4))
+
+
+def test_sc12_guards_treat_the_declared_sale_like_any_leg(s: Session) -> None:
+    """Leilão ainda recusa a confirmação; cotação antiga não segura a venda declarada."""
+    e = untracked(s, SELL)
+    s.q("B", 1.5, phase="AUCTION")
+    with pytest.raises(EngineRefusal, match="leilão"):
+        e.confirm(s.dec(e), at(2))
+    assert e.state == T.DRAFT and not s.submitted()
+    s.q("B", 3)
+    e.confirm(s.dec(e), at(3000))
+    assert s.submitted() == [(B, 10, D("1.50"), at(3000))]
+
+
+def test_sc13_partial_fill_and_cancel_free_only_the_live_balance(s: Session) -> None:
+    """Execução parcial não libera reenvio; o cancelamento devolve só o saldo vivo."""
+    e = untracked(s, SELL)
+    e.confirm(s.dec(e), at(2))
+    s.q("B", 3, bid="1.50", size=4)
+    assert e.orders == {B: O.PARTIAL} and e.state == T.WORKING
+    s.cancel(e, B, 4)
+    s.q("B", 5)
+    assert e.orders == {B: O.CANCELLED} and e.state == T.STOPPED
+    assert len(s.submitted()) == 1 and e.gross().executed == D("6.00")

@@ -38,6 +38,8 @@ def canonical_bytes(preview: "Preview") -> bytes:
     if preview.coverage:
         payload["coverage"] = [grant.model_dump() for grant in
                                sorted(preview.coverage, key=lambda g: (g.series, g.origin))]
+    if preview.untracked_sales:
+        payload["untracked_sales"] = sorted(preview.untracked_sales)
     return json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
 
 

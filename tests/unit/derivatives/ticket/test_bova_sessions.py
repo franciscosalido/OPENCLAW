@@ -14,6 +14,7 @@ from tests.unit.derivatives.ticket.test_session import FIXTURES
 from tests.unit.derivatives.ticket.test_view import REFUSALS, answers, official
 
 SESSIONS = ("bova_calmo", "bova_vencida", "bova_adverso")
+DECLARED = "bova_descoberta"
 GABARITO = FIXTURES / "bova.gabarito.json"
 GABARITO_SHA = "c0c3c72fa53a8237bc4cda0a7c9559def9a64244ea831fa8178af47d63abf82a"
 FILES_SHA = {
@@ -29,6 +30,10 @@ FILES_SHA = {
         "70409a55ca91e06d3de77fb4cc37e0593aa5162a2708cd6296b12642fc5cbd48",
     "bova_adverso.roteiro.json":
         "bbf79b930c2591a822f12850ccba2f3166a46c4309e17c14b8b83b6017232606",
+    "bova_descoberta.replay.json":
+        "7b1a621e0859763d1ceba031c36cabde66de54f749c547d391bdb70aa27d134d",
+    "bova_descoberta.roteiro.json":
+        "ab5c651f4f9cff9b7b6c774ef755ea2ac4f08ee1503ba19b684bb31f2d9157de",
 }
 QUESTIONS = [
     "O que a boleta compra e o que vende, em que quantidade e a que preço-limite?",
@@ -85,7 +90,7 @@ def series_code(underlying: str, kind: str, expiry: date, strike: D) -> str:
     return f"{underlying[:4]}{chr(base + expiry.month - 1)}{int(strike * 10)}"
 
 
-@pytest.mark.parametrize("name", SESSIONS)
+@pytest.mark.parametrize("name", (*SESSIONS, DECLARED))
 def test_b1_fixtures_are_coherent_b3_like_synthetic_data(name: str) -> None:
     """Série, vencimento, lote, passo de preço e pregão coerentes com o contrato da B3."""
     script = _read(FIXTURES / f"{name}.roteiro.json")
@@ -224,10 +229,13 @@ RUNS = {
                      ("620.00", "0.00", "620.00"), 1,
                    "43c254c9e7975fa62d8e2c86a3b72a60ff25d5a8d8e69ada1e3d5edbd8d7137d",
                      [{"passo": 2, "acao": "confirm", "boleta": "T1", "erro": "EngineRefusal"}]),
+    "bova_descoberta": ("COMPLETED", "Concluída", [100], ["0.9500"],
+                        ("95.00", "95.00", "95.00"), 6,
+                        "13894d37d56bbb0068f22db6b7aae402a53d778a7ff13cc5335480df4eeba8cf", []),
 }
 
 
-@pytest.mark.parametrize("name", SESSIONS)
+@pytest.mark.parametrize("name", (*SESSIONS, DECLARED))
 def test_b7_script_runs_each_session_to_a_pinned_receipt(name: str, tmp_path: Path) -> None:
     """O script oficial executa o roteiro inteiro; estado, execução e âncora são literais."""
     out = tmp_path / "out"
@@ -258,3 +266,31 @@ def test_b8_answers_do_not_depend_on_the_callers_decimal_context() -> None:
                 data = shot(foto["sessao"], foto["passos"], foto["avanca_ate"],
                             foto["instante"][11:19])
                 assert answers(data) == foto["respostas"]
+
+
+def test_b9_declared_session_is_signed_sent_alone_and_read_by_the_view(tmp_path: Path) -> None:
+    """A sessão da venda declarada: prévia assinada, ordem sem proteção e risco na visão."""
+    out = tmp_path / "out"
+    assert main(["--replay", str(FIXTURES / f"{DECLARED}.replay.json"),
+                 "--roteiro", str(FIXTURES / f"{DECLARED}.roteiro.json"), "--out", str(out)]) == 0
+    rows = [json.loads(line) for line in
+            (out / "recibo_T1.jsonl").read_text(encoding="utf-8").splitlines()]
+    payloads = [json.loads(row["payload"]) for row in rows]
+    assert [row["kind"] for row in rows] == ["preview", "confirm", "start", "venue_live",
+                                             "venue_fill", "complete"]
+    assert payloads[0]["preview"]["untracked_sales"] == ["BOVAA1600"]
+    assert payloads[0]["preview"]["partial_exposure"] == "0"
+    assert payloads[0]["digest"] == payloads[1]["decision"]["digest"] == (
+        "60ae9ceaae856ae3ba6ddf1f967b5dd9e290b99b6c9fbb4fa3b571639f6ac383")
+    assert payloads[3]["protection"] is None and rows[3]["ts"] == "2026-11-25T14:00:03+00:00"
+    assert (payloads[4]["price"], payloads[4]["quantity"]) == ("0.95", 100)
+    data = shot(DECLARED, 1, 2, "14:00:02")
+    assert data["avanco"] == {"situacao": "PODE_CONFIRMAR", "motivo": None}
+    assert data["mercado"] == {"nivel": "OK", "motivos": []}
+    assert data["custo"] == {"liquido_assinado": "-95.00", "natureza": "CREDITO",
+                             "bruto_teto": "95.00"}
+    risk = data["risco"]
+    assert isinstance(risk, dict) and risk["exposicao_montagem"] == "0"
+    assert (risk["vencimento"]["pior_resultado"], risk["vencimento"]["perda_ilimitada"],
+            risk["vencimento"]["melhor_resultado"], risk["vencimento"]["equilibrios"],
+            risk["vencimento"]["inclinacao_final"]) == (None, True, "95.00", ["160.95"], "-100.00")
