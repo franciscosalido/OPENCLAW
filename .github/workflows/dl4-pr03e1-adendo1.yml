@@ -1,0 +1,77 @@
+name: DL4-PR03E1 Adendo 1 Linux
+on:
+  push:
+    branches: [ci/dl4-pr03e1-adendo1]
+permissions:
+  contents: read
+jobs:
+  gate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Preparar clone limpo da cabeça publicada
+        shell: bash
+        run: |
+          set -eu
+          cp -R evidence-inputs "$RUNNER_TEMP/inputs"
+          mkdir "$RUNNER_TEMP/evidence"
+          git clone --quiet --no-local . "$RUNNER_TEMP/candidate"
+          git -C "$RUNNER_TEMP/candidate" checkout --quiet --detach 32c284bfc23567664b0ba8b30af61a305f972e74
+      - name: Portão Linux no contêiner do lock
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/candidate"
+          docker build --platform linux/amd64 -f Dockerfile.openclaw-sandbox -t openclaw-sandbox:e1 .
+          docker image inspect --format '{{.Id}} {{.Architecture}}' openclaw-sandbox:e1 | tee "$RUNNER_TEMP/evidence/image"
+          docker run --rm --platform linux/amd64 -v "$PWD:/workspace" -v "$RUNNER_TEMP/inputs:/inputs:ro" -v "$RUNNER_TEMP/evidence:/evidence" -e PY=/opt/openclaw-venv/bin/python -e UV_FROZEN=1 -e UV_PROJECT_ENVIRONMENT=/opt/openclaw-venv openclaw-sandbox:e1 bash -ec '
+            apt-get update -qq && apt-get install --no-install-recommends -y -qq git libdigest-sha-perl
+            git config --global --add safe.directory /workspace
+            test "$(uname -m)" = x86_64
+            uv pip check --python "$PY"
+            bash /inputs/run.sh /evidence /inputs'
+      - name: Integração da base e do candidato no contêiner
+        shell: bash
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/candidate"
+          docker network create dl4-isolated
+          docker build -f infra/postgres/Dockerfile -t dl4-pg .
+          docker run -d --name dl4-pg --network dl4-isolated -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER=quimera -e POSTGRES_DB=quimera -v "$PWD/infra/postgres/initdb:/docker-entrypoint-initdb.d:ro" dl4-pg postgres -c shared_preload_libraries=timescaledb,pg_stat_statements
+          docker run -d --name dl4-qdrant --network dl4-isolated qdrant/qdrant:v1.18.2
+          for n in {1..60}; do docker exec dl4-pg pg_isready -h 127.0.0.1 -U quimera && break; sleep 2; done
+          git clone -q --no-local . "$RUNNER_TEMP/base"
+          git -C "$RUNNER_TEMP/base" checkout -q --detach fb95fb0
+          for side in base candidate; do
+            docker run --rm --network dl4-isolated -v "$RUNNER_TEMP/$side:/workspace" -v "$RUNNER_TEMP/evidence:/evidence" -e TEST_POSTGRES_DSN=postgresql://quimera@dl4-pg:5432/quimera -e QDRANT_URL=http://dl4-qdrant:6333 -e PYTHONDONTWRITEBYTECODE=1 -e SIDE="$side" openclaw-sandbox:e1 bash -ec '
+              rc=0
+              python -B -m pytest tests/integration -q --timeout=120 -p no:cacheprovider > "/evidence/integration-$SIDE.log" 2>&1 || rc=$?
+              tail -10 "/evidence/integration-$SIDE.log"
+              awk "/^FAILED /{print \$2}" "/evidence/integration-$SIDE.log" | sort > "/evidence/ids-$SIDE"
+              test "$rc" = 1
+              grep -E "^4 failed, 215 passed, 18 skipped" "/evidence/integration-$SIDE.log"
+              awk "/^FAILED /{print \$2}" "/evidence/integration-$SIDE.log" | sort > "/evidence/ids-$SIDE"
+            '
+          done
+          diff -u "$RUNNER_TEMP/evidence/ids-base" "$RUNNER_TEMP/evidence/ids-candidate"
+          diff -u - "$RUNNER_TEMP/evidence/ids-candidate" <<'IDS'
+          tests/integration/test_check_finlib_readiness_live.py::test_finlib_readiness_live_is_ready_and_idempotent
+          tests/integration/test_finlib_continuous_aggregates_live.py::test_finlib_closeout_views_and_cagg_roundtrip
+          tests/integration/test_finlib_repositories_assets_live.py::test_finlib_asset_repositories_flow_idempotency_and_atomicity
+          tests/integration/test_pr09_pg_stat_statements_live.py::test_pr09_pg_stat_report_live_parseable
+          IDS
+      - name: Arquivar as saídas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-${{ matrix.os }}
+          path: ${{ runner.temp }}/evidence
