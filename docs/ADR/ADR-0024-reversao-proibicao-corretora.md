@@ -439,3 +439,102 @@ Não altera a modalidade A. Não cria implementação, fonte de margem, ponte,
 credencial ou acesso real. Não libera D1 nem D2. Não altera `CLAUDE.md` nem a
 vedação do ADR-007. Até o cartão próprio ser aprovado, a DP-01 continua
 pendente de implementação.
+
+---
+
+## Adendo 2 — G1 e G2: cotação antiga como aviso e venda sem cobertura rastreada
+
+- **Data do texto:** 29/11/2026.
+- **Aprovação:** Francisco, pelo commit de sua autoria que inclui este adendo no
+  repositório. Antes desse commit, este texto é minuta e não vale.
+- **Origem:** duas decisões de Francisco assinadas em 25/11/2026 no chat de planejamento
+  («AUTORIZADO PELO HUMANO E ASSINADO FAS» e «APROVADA E ASSINADA - FAS»).
+- **Alcance:** desenho, como o restante deste ADR. Vale para o simulador (D0) e para a
+  leitura (D1). Não autoriza acesso real nem ordens. Se e como estas regras valem com
+  envio real é assunto da liberação do D2, que continua separada (§1 e §8).
+
+### A2.1 O que este adendo complementa e o que substitui
+
+Nenhuma linha do texto original é apagada ou reescrita.
+
+| Trecho original | Efeito deste adendo |
+|---|---|
+| §4, G1, «cotação vencida […] desabilitam Executar» | **Substitui nesse item só:** cotação antiga passa de «Bloqueado» a «Cuidado» (A2.2). Leilão, suspensão, abertura ou reabertura fora dos critérios, livro inválido e risco não verificável continuam bloqueando. |
+| §3, Executar, «A venda só pode ser enviada na proporção efetivamente coberta pela compra protetora confirmada» | **Substitui em um caso só:** a venda declarada «sem cobertura rastreada» (A2.3). Para toda outra venda, a frase continua valendo. |
+| §4, G2, «Não vender sem proteção confirmada» | **Substitui no mesmo caso só.** Reservas exclusivas, conciliação e desmontagem não mudam. |
+| §2, «O clique vale para o que estava na tela» | **Complementa:** um dado a mais vinculado ao clique (A2.5). |
+| §4, G3, G3a, G4 e G5 | Não mudam. |
+| Adendo 1 (modalidade B) | Não muda (A2.4). |
+| §7, provas exigidas | **Complementa:** item 7 (A2.6). |
+
+### A2.2 Cotação antiga avisa, não bloqueia
+
+- **Regra.** Cotação mais velha que o limite configurado é mostrada como «Cuidado: cotação
+  antiga», com a idade em número. Não desabilita Executar e não retém envio.
+- **Limite.** Configurável; 15 segundos no simulador. Idade igual ao limite não avisa.
+- **Vale nos dois momentos** em que a guarda é conferida: na confirmação e antes de cada
+  envio. A venda coberta também não espera cotação nova.
+- **O que protege o preço.** Só o preço-limite assinado, que não acompanha o livro.
+- **O que continua bloqueando.** Perda de sequência, falta de cotação, tempo inválido,
+  leilão, suspensão, livro inválido e livro incompleto. Cotação antiga somada a qualquer
+  um deles continua bloqueada, com os dois motivos.
+- **Risco aceito, por escrito.** Não há teto de idade: uma cotação de uma hora ou de um
+  dia só avisa. Francisco aceita esse risco. Reabrir o assunto pede novo adendo.
+- **Situação.** Já implementado no simulador pelo DL4-PR03D (`e29dc1a`), com base na
+  decisão assinada. Este adendo regulariza o registro no ADR.
+
+### A2.3 Venda sem cobertura rastreada
+
+- **O que é.** O QUIMERA rastreia só as opções da conta simulada. Não rastreia ação nem
+  dinheiro. Uma venda de call ou de put sem compra protetora no plano pode, portanto,
+  estar em duas situações que o QUIMERA não distingue: descoberta de fato, ou coberta por
+  ação ou dinheiro que ele não vê.
+- **Declaração.** Francisco declara, por série, que a venda é «sem cobertura rastreada».
+  A declaração faz parte da versão aprovada; mudar cria nova versão e pede outro clique.
+  Sem a declaração, vale G2 como está: venda sem par é recusada.
+- **Aviso de verificação.** Obrigatório, em texto e não só por cor, visível na revisão
+  final: o QUIMERA não confirma a cobertura, e quem verifica é o humano. O aviso é
+  «Cuidado», não «Bloqueado».
+- **Envio.** Essa venda não depende de compra nenhuma: pode ser enviada assim que a
+  boleta é confirmada. As demais pernas seguem as regras de sempre.
+- **Risco mostrado antes do clique.**
+  - venda de call: a perda no vencimento é **ilimitada**, dito por extenso;
+  - venda de put: a perda máxima é strike × quantidade menos o prêmio, em reais.
+- **Uma perna é de um tipo só.** Ou é coberta pelo plano, ou é «sem cobertura rastreada»
+  por inteiro. Venda parte coberta e parte não fica fora deste adendo.
+- **Efeito sobre A2.2.** Com cotação antiga, o pior caso deixa de ser «ficar comprado
+  sem a venda». Numa boleta com venda sem cobertura rastreada, o pior caso é a venda
+  executar sozinha com o livro velho. O preço-limite continua sendo a única proteção.
+
+### A2.4 Garantia
+
+- **Modalidade B (Adendo 1).** Nada muda. Sem referência de margem válida, novos envios
+  ficam bloqueados, inclusive os de venda sem cobertura rastreada. Quem escolhe a
+  modalidade B escolhe essa trava.
+- **Modalidade A.** A venda sem cobertura rastreada mostra, junto do aviso de
+  verificação, que a garantia não foi estimada. É aviso, não bloqueio.
+
+### A2.5 Complemento ao §2 — dado vinculado ao clique
+
+Soma-se aos dados que o clique vincula: a lista das séries declaradas «sem cobertura
+rastreada». O recibo registra a declaração junto da versão aprovada.
+
+### A2.6 Complemento ao §7 — item 7, provas
+
+7. **Cotação antiga e venda sem cobertura rastreada:**
+   - Idade igual ao limite não avisa; um microssegundo acima avisa e não bloqueia.
+   - Cotação antiga somada a leilão continua bloqueada, na mesma perna e em pernas
+     diferentes, nas duas ordens.
+   - Venda sem par e **sem** declaração continua recusada.
+   - Venda declarada é enviada na confirmação, sem esperar compra.
+   - Numa boleta com uma venda coberta e outra declarada, a coberta ainda espera a
+     execução da sua proteção.
+   - A tela mostra o aviso de verificação e a perda ilimitada da call por extenso.
+   - Duas boletas concorrentes: a venda declarada de uma não consome a proteção da outra.
+   - O recibo registra a declaração.
+
+### A2.7 O que este adendo não faz
+
+Não cria ponte, credencial nem acesso real. Não libera D1 nem D2. Não altera `CLAUDE.md`
+nem a vedação do ADR-007. Não estima garantia. Não rastreia ação nem dinheiro. Não muda
+as vendas cobertas pelo plano. A implementação no simulador depende do cartão DL4-PR03E.
