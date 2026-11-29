@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-11-27 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03C integrados; DL4-PR03D em revisão no PR #202, parado por erro de texto do cartão e destravado pelo Adendo 1; prova de uso da tela v3 pendente; DL4-PR03E aguarda o Adendo 2 à ADR-0024.
+**Última atualização:** 2026-11-29 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados (`e29dc1a`); prova de uso da tela v3 pendente (Francisco); DL4-PR03E aguarda o Adendo 2 à ADR-0024.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -23,7 +23,7 @@ Fila decidida por Francisco em 24/11/2026:
 | DL4-PR03 | tela HTML estática; prova de uso do M1 | integrado, PR #193, `de2d871` |
 | DL4-PR03B | visão formato 2: os dados da tela v3 | integrado, PR #196, `2bd6613`; revisão pós-merge com GO mantido |
 | DL4-PR03C | tela v3 em replay, lendo a visão formato 2; recusa por multiplicador; teste do meio centavo | integrado, PR #199, `5395015`; GO do revisor com suíte e 40 mutantes refeitos em duas plataformas |
-| DL4-PR03D | cotação antiga como aviso (limite de 15 s); sessão `bova_vencida`, gabarito e âncora refeitos | PR #202 em rascunho, cabeça `238c250`; cartão na revisão 1 (Adendo 1, 27/11/2026) |
+| DL4-PR03D | cotação antiga como aviso (limite de 15 s); sessão `bova_vencida`, gabarito e âncora refeitos | integrado, PR #202, `e29dc1a`; GO do revisor em 29/11/2026, suíte e 24 mutantes refeitos em duas plataformas |
 | Adendo 2 à ADR-0024 | venda sem cobertura rastreada deixa de ser recusada | autorizado em 25/11/2026; **falta o commit de autoria de Francisco** |
 | DL4-PR03E | venda sem cobertura rastreada: aviso de verificação, sem proibir nem travar | autorizado em 25/11/2026; depende do Adendo 2; sem cartão |
 | DL4-PR04 a PR06 | confirmar uma versão, acompanhar por perna, visor de recibo (M2) | — |
@@ -120,16 +120,18 @@ de decisão antes de dado real (M4).
 
 ### Próximo turno (aviso ao implementador e ao revisor)
 
-- **O que houve no PR #202:** o implementador parou, corretamente, porque o §4 do cartão
-  dizia que no S7 «cada texto volta idêntico», e o `resumo` aparece com 12 caracteres (D5 do
-  DL4-PR03). O erro é do planejador. A auditoria achou um segundo erro de texto: a lista de
-  testes alterados estava incompleta. **Código e testes do PR estão certos** e são o patch
-  de referência byte a byte.
-- **Implementador:** um commit só de documentação com `DL4-PR03D_ADENDO_1.patch`
-  (`claude/derivativos/cards/DL4-PR03D_ADENDO_1.md`, no projeto). Depois, o §8 do cartão
-  inteiro na cabeça nova. Mutante só conta se um teste falhar, não por erro de preparação.
-- **Revisor:** revisão completa na cabeça nova; no S7, campo a campo. Com GO, integra e
-  apaga o ramo `ci/dl4-pr03d-abertura`.
+- **DL4-PR03D integrado** em `e29dc1a` (PR #202), com o Adendo 1 no cartão versionado.
+- **Ramo `ci/dl4-pr03d-abertura`:** decisão do planejador em 29/11/2026: o card de automação
+  «Limpar ramo do PR 202» **não é rodado** e pode ser descartado; o revisor apaga esse ramo
+  com um comando, como manda o Adendo 1 §4.4. Conferido: o ramo aponta para `2bd6613` e não
+  tem commit fora da `main`. Política geral de limpeza de ramos fica fora da Fase 4.
+- **Entra no DL4-PR03E, como reforço de teste (L-1 do revisor):** G21, perna A em leilão e
+  fresca, perna B com 16 s, [compra, venda] → BLOCKED («leilão», «cotação antiga»); e G22,
+  a ordem inversa → BLOCKED («cotação antiga», «leilão»). Medidos na `main` `e29dc1a`.
+- **Aguarda decisão de Francisco (S-1 do revisor):** a idade antiga fica sempre em laranja,
+  mesmo quando a perna está bloqueada por outro motivo? Se sim, entra no DL4-PR03E.
+- **Risco aceito, registrado:** não há teto de idade; cotação de 24 h só avisa (decisão
+  assinada de 25/11/2026). Vai para o texto do Adendo 2.
 - **Consequência a conferir:** com a regra nova, a venda coberta deixa de esperar cotação
   nova durante a execução (decisão D2 do cartão, vetável por Francisco).
 - **Francisco:** depois do GO, uma prova de uso só, nas três telas (18 de 18 na primeira
