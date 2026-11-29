@@ -1,0 +1,539 @@
+diff --git a/backend/derivatives/ticket/digest.py b/backend/derivatives/ticket/digest.py
+index 86cfb9e..2d8bdca 100644
+--- a/backend/derivatives/ticket/digest.py
++++ b/backend/derivatives/ticket/digest.py
+@@ -38,6 +38,8 @@ def canonical_bytes(preview: "Preview") -> bytes:
+     if preview.coverage:
+         payload["coverage"] = [grant.model_dump() for grant in
+                                sorted(preview.coverage, key=lambda g: (g.series, g.origin))]
++    if preview.untracked_sales:
++        payload["untracked_sales"] = sorted(preview.untracked_sales)
+     return json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+ 
+ 
+diff --git a/backend/derivatives/ticket/engine.py b/backend/derivatives/ticket/engine.py
+index d4aaf32..d4a866d 100644
+--- a/backend/derivatives/ticket/engine.py
++++ b/backend/derivatives/ticket/engine.py
+@@ -385,7 +385,8 @@ class TicketEngine:
+             if leg.side is Side.SELL:
+                 self._reservations.reserve(plan, leg, oid, quantity, ticket=self._ticket,
+                                            origin=origin, source=source)
+-            self._orders[oid] = _Order(req, leg, origin, source)
++            declared = leg.side is Side.SELL and plan.untracked(leg)
++            self._orders[oid] = _Order(req, leg, origin, None if declared else source)
+             self._receive(self._venue.submit(req, now))
+         if self._state == T.WORKING:
+             dest = self._destination(plan, now)
+diff --git a/backend/derivatives/ticket/models.py b/backend/derivatives/ticket/models.py
+index b055398..1a0a0dd 100644
+--- a/backend/derivatives/ticket/models.py
++++ b/backend/derivatives/ticket/models.py
+@@ -133,6 +133,14 @@ class _Ticket(_Frozen):
+     version: PositiveInt = 1
+     coverage: Annotated[tuple[CoverageGrant, ...],
+                         Field(max_length=4, exclude_if=lambda grants: not grants)] = ()
++    # Vendas que o humano declara sem cobertura rastreada (ADR-0024, Adendo 2, A2.3).
++    untracked_sales: Annotated[tuple[Annotated[Text, AfterValidator(str.upper)], ...],
++                               Field(max_length=4, exclude_if=lambda series: not series)] = ()
++
++    @field_validator("untracked_sales", mode="after")
++    @classmethod
++    def _ordered_declarations(cls, series: tuple[str, ...]) -> tuple[str, ...]:
++        return tuple(sorted(series))
+ 
+     @field_validator("coverage", mode="after")
+     @classmethod
+@@ -145,6 +153,10 @@ class _Ticket(_Frozen):
+             raise ValueError("série duplicada")
+         if len({(g.series, g.origin) for g in self.coverage}) != len(self.coverage):
+             raise ValueError("autorização de cobertura duplicada")
++        if len(set(self.untracked_sales)) != len(self.untracked_sales):
++            raise ValueError("declaração duplicada")
++        if set(self.untracked_sales) - {leg.symbol for leg in self.legs if leg.side is Side.SELL}:
++            raise ValueError("declaração sem venda correspondente")
+         return self
+ 
+ 
+diff --git a/backend/derivatives/ticket/sequencing.py b/backend/derivatives/ticket/sequencing.py
+index 522edf4..d0a24d4 100644
+--- a/backend/derivatives/ticket/sequencing.py
++++ b/backend/derivatives/ticket/sequencing.py
+@@ -86,6 +86,10 @@ class LegPlan(NamedTuple):
+                         if (sale, buy) == (leg.symbol, source))
+         return leg.quantity
+ 
++    def untracked(self, leg: Leg) -> bool:
++        """Venda declarada sem cobertura rastreada: não depende de compra nem de saldo."""
++        return (leg.symbol, leg.symbol, False) in self.dependencies
++
+     def protection_for(self, leg: Leg) -> str:
+         """Primeira proteção usada pela venda."""
+         return self.protections_for(leg)[0]
+@@ -150,6 +154,12 @@ def plan_legs(draft: TicketDraft, position: Position) -> LegPlan:
+             if not closing and (a.balance < 0 or b.balance > 0):
+                 continue
+             candidates[source] = closing
++        if sale.symbol in draft.untracked_sales:
++            if candidates or rows[sale.symbol].balance > 0:
++                raise SequenceRefusal("venda declarada tem cobertura rastreada")
++            dependencies.append((sale.symbol, sale.symbol, False))
++            quotas.append(sale.quantity)
++            continue
+         if not candidates and rows[sale.symbol].balance > 0:
+             if sale.quantity > free[sale.symbol]:
+                 raise SequenceRefusal("saldo livre insuficiente")
+@@ -266,8 +276,8 @@ class ReservationBook:
+                 raise SequenceRefusal("boleta de origem não parada")
+             if self._surplus(account, grant.origin, grant.series) <= 0:
+                 raise SequenceRefusal("sobra indisponível")
+-        for sale, source, _ in plan.dependencies:
+-            if sale == source and self._free_long(plan, sale) <= 0:
++        for sale, source, own in plan.dependencies:
++            if sale == source and own and self._free_long(plan, sale) <= 0:
+                 raise SequenceRefusal("saldo livre indisponível")
+         occupation = {}
+         for leg in plan.legs:
+@@ -334,9 +344,12 @@ class ReservationBook:
+                 or (account, leg.symbol) in self._frozen or (account, source) in self._frozen):
+             return 0, source
+         balances = {h.symbol: h.balance for h in plan.position.holdings}
+-        closing = balances[source] < 0
++        untracked = plan.untracked(leg)
++        closing = balances[source] < 0 and not untracked
+         orders = [o for (a, _), o in self._orders.items() if a == account]
+-        if leg.symbol == source:
++        if untracked:
++            free = leg.quantity if origin is None else 0
++        elif leg.symbol == source:
+             free = self._free_long(plan, source) if origin is None else 0
+         elif origin is None:
+             free = self._surplus(account, ticket, source)
+diff --git a/docs/specs/derivatives/fase3/schemas/previa.schema.json b/docs/specs/derivatives/fase3/schemas/previa.schema.json
+index f296507..175308e 100644
+--- a/docs/specs/derivatives/fase3/schemas/previa.schema.json
++++ b/docs/specs/derivatives/fase3/schemas/previa.schema.json
+@@ -151,6 +151,17 @@
+       "title": "Send Deadline",
+       "type": "string"
+     },
++    "untracked_sales": {
++      "default": [],
++      "items": {
++        "minLength": 1,
++        "pattern": "^\\S+$",
++        "type": "string"
++      },
++      "maxItems": 4,
++      "title": "Untracked Sales",
++      "type": "array"
++    },
+     "version": {
+       "default": 1,
+       "exclusiveMinimum": 0,
+diff --git a/tests/fixtures/derivatives/synthetic/ticket/sessions/bova_descoberta.replay.json b/tests/fixtures/derivatives/synthetic/ticket/sessions/bova_descoberta.replay.json
+new file mode 100644
+index 0000000..93612c7
+--- /dev/null
++++ b/tests/fixtures/derivatives/synthetic/ticket/sessions/bova_descoberta.replay.json
+@@ -0,0 +1,4 @@
++{"session_close":"2026-11-25T21:00:00Z","events":[
++{"seq":1,"ts":"2026-11-25T14:00:00Z","type":"quote","symbol":"BOVAA1600","bid":"0.90","bid_size":500,"ask":"1.00","ask_size":500,"phase":"CONTINUOUS"},
++{"seq":2,"ts":"2026-11-25T14:00:01Z","type":"quote","symbol":"BOVAA1600","bid":"0.90","bid_size":500,"ask":"0.95","ask_size":500,"phase":"CONTINUOUS"},
++{"seq":3,"ts":"2026-11-25T14:00:04Z","type":"quote","symbol":"BOVAA1600","bid":"0.95","bid_size":500,"ask":"1.00","ask_size":500,"phase":"CONTINUOUS"}]}
+diff --git a/tests/fixtures/derivatives/synthetic/ticket/sessions/bova_descoberta.roteiro.json b/tests/fixtures/derivatives/synthetic/ticket/sessions/bova_descoberta.roteiro.json
+new file mode 100644
+index 0000000..93fcfd0
+--- /dev/null
++++ b/tests/fixtures/derivatives/synthetic/ticket/sessions/bova_descoberta.roteiro.json
+@@ -0,0 +1,7 @@
++{"decision_ttl_s":60,
++"positions":[{"account":"sim","holdings":[
++    {"symbol":"BOVAA1600","strike":"160.00","underlying":"BOVA11","kind":"CALL","expiry":"2027-01-15","multiplier":1,"balance":0,"style":"AMERICAN"}
++  ],"pairs":[]}],
++"steps":[
++{"after_seq":2,"at":"2026-11-25T14:00:02Z","do":"open","ticket":"T1","account":"sim","draft":{"legs":[{"symbol":"BOVAA1600","side":"SELL","quantity":100,"limit_price":"0.95","lot_size":100}],"net_limit":"-95.00","gross_cap":"95.00","send_deadline":"2026-11-25T15:00:00Z","order_validity":"2026-11-25T21:00:00Z","quote_snapshot_id":"bova-descoberta-2","untracked_sales":["BOVAA1600"]}},
++{"after_seq":2,"at":"2026-11-25T14:00:03Z","do":"confirm","ticket":"T1"}]}
+diff --git a/tests/unit/derivatives/ticket/test_bova_sessions.py b/tests/unit/derivatives/ticket/test_bova_sessions.py
+index 999dc2c..f1600a4 100644
+--- a/tests/unit/derivatives/ticket/test_bova_sessions.py
++++ b/tests/unit/derivatives/ticket/test_bova_sessions.py
+@@ -14,6 +14,7 @@ from tests.unit.derivatives.ticket.test_session import FIXTURES
+ from tests.unit.derivatives.ticket.test_view import REFUSALS, answers, official
+ 
+ SESSIONS = ("bova_calmo", "bova_vencida", "bova_adverso")
++DECLARED = "bova_descoberta"
+ GABARITO = FIXTURES / "bova.gabarito.json"
+ GABARITO_SHA = "c0c3c72fa53a8237bc4cda0a7c9559def9a64244ea831fa8178af47d63abf82a"
+ FILES_SHA = {
+@@ -29,6 +30,10 @@ FILES_SHA = {
+         "70409a55ca91e06d3de77fb4cc37e0593aa5162a2708cd6296b12642fc5cbd48",
+     "bova_adverso.roteiro.json":
+         "bbf79b930c2591a822f12850ccba2f3166a46c4309e17c14b8b83b6017232606",
++    "bova_descoberta.replay.json":
++        "7b1a621e0859763d1ceba031c36cabde66de54f749c547d391bdb70aa27d134d",
++    "bova_descoberta.roteiro.json":
++        "ab5c651f4f9cff9b7b6c774ef755ea2ac4f08ee1503ba19b684bb31f2d9157de",
+ }
+ QUESTIONS = [
+     "O que a boleta compra e o que vende, em que quantidade e a que preço-limite?",
+@@ -85,7 +90,7 @@ def series_code(underlying: str, kind: str, expiry: date, strike: D) -> str:
+     return f"{underlying[:4]}{chr(base + expiry.month - 1)}{int(strike * 10)}"
+ 
+ 
+-@pytest.mark.parametrize("name", SESSIONS)
++@pytest.mark.parametrize("name", (*SESSIONS, DECLARED))
+ def test_b1_fixtures_are_coherent_b3_like_synthetic_data(name: str) -> None:
+     """Série, vencimento, lote, passo de preço e pregão coerentes com o contrato da B3."""
+     script = _read(FIXTURES / f"{name}.roteiro.json")
+@@ -224,10 +229,13 @@ RUNS = {
+                      ("620.00", "0.00", "620.00"), 1,
+                    "43c254c9e7975fa62d8e2c86a3b72a60ff25d5a8d8e69ada1e3d5edbd8d7137d",
+                      [{"passo": 2, "acao": "confirm", "boleta": "T1", "erro": "EngineRefusal"}]),
++    "bova_descoberta": ("COMPLETED", "Concluída", [100], ["0.9500"],
++                        ("95.00", "95.00", "95.00"), 6,
++                        "13894d37d56bbb0068f22db6b7aae402a53d778a7ff13cc5335480df4eeba8cf", []),
+ }
+ 
+ 
+-@pytest.mark.parametrize("name", SESSIONS)
++@pytest.mark.parametrize("name", (*SESSIONS, DECLARED))
+ def test_b7_script_runs_each_session_to_a_pinned_receipt(name: str, tmp_path: Path) -> None:
+     """O script oficial executa o roteiro inteiro; estado, execução e âncora são literais."""
+     out = tmp_path / "out"
+@@ -258,3 +266,31 @@ def test_b8_answers_do_not_depend_on_the_callers_decimal_context() -> None:
+                 data = shot(foto["sessao"], foto["passos"], foto["avanca_ate"],
+                             foto["instante"][11:19])
+                 assert answers(data) == foto["respostas"]
++
++
++def test_b9_declared_session_is_signed_sent_alone_and_read_by_the_view(tmp_path: Path) -> None:
++    """A sessão da venda declarada: prévia assinada, ordem sem proteção e risco na visão."""
++    out = tmp_path / "out"
++    assert main(["--replay", str(FIXTURES / f"{DECLARED}.replay.json"),
++                 "--roteiro", str(FIXTURES / f"{DECLARED}.roteiro.json"), "--out", str(out)]) == 0
++    rows = [json.loads(line) for line in
++            (out / "recibo_T1.jsonl").read_text(encoding="utf-8").splitlines()]
++    payloads = [json.loads(row["payload"]) for row in rows]
++    assert [row["kind"] for row in rows] == ["preview", "confirm", "start", "venue_live",
++                                             "venue_fill", "complete"]
++    assert payloads[0]["preview"]["untracked_sales"] == ["BOVAA1600"]
++    assert payloads[0]["preview"]["partial_exposure"] == "0"
++    assert payloads[0]["digest"] == payloads[1]["decision"]["digest"] == (
++        "60ae9ceaae856ae3ba6ddf1f967b5dd9e290b99b6c9fbb4fa3b571639f6ac383")
++    assert payloads[3]["protection"] is None and rows[3]["ts"] == "2026-11-25T14:00:03+00:00"
++    assert (payloads[4]["price"], payloads[4]["quantity"]) == ("0.95", 100)
++    data = shot(DECLARED, 1, 2, "14:00:02")
++    assert data["avanco"] == {"situacao": "PODE_CONFIRMAR", "motivo": None}
++    assert data["mercado"] == {"nivel": "OK", "motivos": []}
++    assert data["custo"] == {"liquido_assinado": "-95.00", "natureza": "CREDITO",
++                             "bruto_teto": "95.00"}
++    risk = data["risco"]
++    assert isinstance(risk, dict) and risk["exposicao_montagem"] == "0"
++    assert (risk["vencimento"]["pior_resultado"], risk["vencimento"]["perda_ilimitada"],
++            risk["vencimento"]["melhor_resultado"], risk["vencimento"]["equilibrios"],
++            risk["vencimento"]["inclinacao_final"]) == (None, True, "95.00", ["160.95"], "-100.00")
+diff --git a/tests/unit/derivatives/ticket/test_engine.py b/tests/unit/derivatives/ticket/test_engine.py
+index 1a440c1..2b0007f 100644
+--- a/tests/unit/derivatives/ticket/test_engine.py
++++ b/tests/unit/derivatives/ticket/test_engine.py
+@@ -27,7 +27,7 @@ from config.ticket_sim_config_model import load_ticket_sim_config
+ from tests.unit.derivatives.ticket.test_guards import NOW, CLOSE, quote
+ from tests.unit.derivatives.ticket.test_models import PRICE
+ from tests.unit.derivatives.ticket.test_sequencing import (
+-    BUY, SELL, authorized, close_plan, draft, holding, leg, position, sale_only,
++    BUY, SELL, authorized, declared, close_plan, draft, holding, leg, position, sale_only,
+     open_butterfly, shared_source_plan, unwind_butterfly, wing_draft, wing_photo,
+ )
+ from tests.unit.derivatives.ticket.test_trigger import SPEC, trade
+@@ -2398,3 +2398,95 @@ def test_progress_s6_partial_single_leg_close_has_unwind_label(s: Session) -> No
+     s.q("A", 4)
+     assert e.state is T.STOPPED and e.label == "Parada · desmontagem parcial"
+     assert e.legs() == (("A", Side.SELL, 4, 2, 0, D("1.0000")),)
++
++
++def untracked(s: Session, *legs: Leg, series: tuple[str, ...] = ("B",), net: str = "-15",
++              gross: str = "15", pos: Position | None = None) -> TicketEngine:
++    """Propõe uma boleta com venda declarada sem cobertura rastreada."""
++    e = s.engine(f"T{len(s.receipts) + 1}", pos or position())
++    d = declared(*legs, series=series, net=net, gross=gross)
++    e.propose(d.model_copy(update=dict(send_deadline=END, order_validity=CLOSE)), NOW)
++    return e
++
++
++def test_sc8_declared_sale_leaves_at_confirmation_and_is_recorded(s: Session) -> None:
++    """A venda declarada sai no instante da confirmação; prévia e ordem registram o fato."""
++    e = untracked(s, SELL)
++    assert e.preview is not None and e.preview.partial_exposure == 0
++    assert e.preview.untracked_sales == ("B",)
++    e.confirm(s.dec(e), at(2))
++    assert e.state == T.WORKING and e.orders == {B: O.LIVE}
++    assert s.submitted() == [(B, 10, D("1.50"), at(2))]
++    s.q("B", 3, bid="1.50")
++    assert e.state == T.COMPLETED and e.orders == {B: O.FILLED}
++    rows = [(event.kind.value, json.loads(event.payload)) for event in s.receipts[0].events]
++    assert [kind for kind, _ in rows] == ["preview", "confirm", "start", "venue_live",
++                                          "venue_fill", "complete"]
++    assert rows[0][1]["preview"]["untracked_sales"] == ["B"]
++    assert rows[3][1]["protection"] is None and "protection" in rows[3][1]
++    assert rows[5][1]["gross"] == {"signed": "15.00", "executed": "15.00", "projected": "15.00"}
++
++
++def test_sc9_undeclared_sale_is_still_refused_and_leaves_no_preview(s: Session) -> None:
++    """Sem declaração, a venda sem par segue recusada e a boleta nem chega a ter prévia."""
++    e = s.engine("T1", position())
++    plain = draft(SELL, net="-15", gross="15").model_copy(
++        update=dict(send_deadline=END, order_validity=CLOSE))
++    with pytest.raises(SequenceRefusal, match="pareamento ausente ou ambíguo"):
++        e.propose(plain, NOW)
++    assert e.preview is None and not s.receipts[0].events and not s.submitted()
++    with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
++        untracked(s, BUY, SELL, net="-5", gross="25")
++
++
++def test_sc10_mixed_ticket_sends_the_declared_sale_and_holds_the_covered_one(s: Session) -> None:
++    """Compra e venda declarada saem juntas; a venda coberta espera a execução da compra."""
++    other = leg("C", Side.SELL, "0.80")
++    s.step(quote("C", bid=".75", ask=".85", bs=50, size=50).model_copy(update={"ts": at(1.5)}))
++    e = untracked(s, BUY, SELL, other, series=("C",), net="-13", gross="33",
++                  pos=position(holding("A"), holding("B"), holding("C")))
++    assert e.preview is not None and e.preview.partial_exposure == D("10")
++    e.confirm(s.dec(e), at(2))
++    assert s.submitted() == [(A, 10, D("1"), at(2)), ("T1:C:1", 10, D("0.80"), at(2))]
++    assert B not in e.orders
++    s.q("A", 3, ask="1")
++    assert e.orders[A] == O.FILLED and s.submitted()[-1] == (B, 10, D("1.50"), at(3))
++
++
++def test_sc11_declared_sale_of_another_ticket_never_uses_this_tickets_protection(
++        s: Session) -> None:
++    """Duas boletas na mesma série: a declarada sai sozinha; a coberta ainda espera a compra."""
++    covered = s.new()
++    loose = untracked(s, SELL)
++    covered.confirm(s.dec(covered), at(2))
++    loose.confirm(s.dec(loose), at(2))
++    assert s.submitted() == [(A, 10, D("1"), at(2)), ("T2:B:1", 10, D("1.50"), at(2))]
++    s.q("B", 3, bid="1.50", size=10)
++    assert loose.state == T.COMPLETED and covered.orders == {A: O.LIVE}
++    assert len(s.submitted()) == 2
++    s.q("A", 4, ask="1")
++    assert s.submitted()[-1] == (B, 10, D("1.50"), at(4))
++
++
++def test_sc12_guards_treat_the_declared_sale_like_any_leg(s: Session) -> None:
++    """Leilão ainda recusa a confirmação; cotação antiga não segura a venda declarada."""
++    e = untracked(s, SELL)
++    s.q("B", 1.5, phase="AUCTION")
++    with pytest.raises(EngineRefusal, match="leilão"):
++        e.confirm(s.dec(e), at(2))
++    assert e.state == T.DRAFT and not s.submitted()
++    s.q("B", 3)
++    e.confirm(s.dec(e), at(3000))
++    assert s.submitted() == [(B, 10, D("1.50"), at(3000))]
++
++
++def test_sc13_partial_fill_and_cancel_free_only_the_live_balance(s: Session) -> None:
++    """Execução parcial não libera reenvio; o cancelamento devolve só o saldo vivo."""
++    e = untracked(s, SELL)
++    e.confirm(s.dec(e), at(2))
++    s.q("B", 3, bid="1.50", size=4)
++    assert e.orders == {B: O.PARTIAL} and e.state == T.WORKING
++    s.cancel(e, B, 4)
++    s.q("B", 5)
++    assert e.orders == {B: O.CANCELLED} and e.state == T.STOPPED
++    assert len(s.submitted()) == 1 and e.gross().executed == D("6.00")
+diff --git a/tests/unit/derivatives/ticket/test_guards.py b/tests/unit/derivatives/ticket/test_guards.py
+index 11bc057..3476ce0 100644
+--- a/tests/unit/derivatives/ticket/test_guards.py
++++ b/tests/unit/derivatives/ticket/test_guards.py
+@@ -47,7 +47,12 @@ def quote(symbol: str = "A", bid: str | None = ".95", ask: str | None = "1", bs:
+      ("cotação antiga", "spread aberto", "pouca profundidade")),
+     ([quote(age=16), quote("B", age=86400)], [BUY, SELL], "CAUTION",
+      ("cotação antiga", "cotação antiga")),
+-], ids="G1 G2 G3 G4 G5 G6 G7 G8 G8-sell G9 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20".split())
++    ([quote(phase="AUCTION"), quote("B", age=16)], [BUY, SELL], "BLOCKED",
++     ("leilão", "cotação antiga")),
++    ([quote(age=16), quote("B", phase="AUCTION")], [BUY, SELL], "BLOCKED",
++     ("cotação antiga", "leilão")),
++], ids=("G1 G2 G3 G4 G5 G6 G7 G8 G8-sell G9 G11 G12 G13 G14 G15 G16 G17 G18 G19 G20 "
++        "G21 G22").split())
+ def test_book(photos: list[QuoteEvent], legs: list[Leg], level: str,
+               reasons: tuple[str, ...]) -> None:
+     """Somente o lado executável exige profundidade."""
+diff --git a/tests/unit/derivatives/ticket/test_models.py b/tests/unit/derivatives/ticket/test_models.py
+index ff780ca..46610a3 100644
+--- a/tests/unit/derivatives/ticket/test_models.py
++++ b/tests/unit/derivatives/ticket/test_models.py
+@@ -330,8 +330,9 @@ def test_v1_preview_serialization_schema_matches_published_bytes() -> None:
+     assert schema["type"] == "object" and schema["additionalProperties"] is False
+     assert sorted(schema["properties"]) == [
+         "coverage", "digest", "environment", "gross_cap", "legs", "net_limit", "order_validity",
+-        "partial_exposure", "quote_snapshot_id", "send_deadline", "version",
++        "partial_exposure", "quote_snapshot_id", "send_deadline", "untracked_sales", "version",
+     ]
++    assert schema["properties"]["untracked_sales"]["maxItems"] == 4
+     assert schema["required"] == [
+         "legs", "net_limit", "gross_cap", "send_deadline", "order_validity", "quote_snapshot_id",
+         "partial_exposure", "digest",
+@@ -341,7 +342,7 @@ def test_v1_preview_serialization_schema_matches_published_bytes() -> None:
+     assert TicketDraft.model_json_schema(mode="serialization")["additionalProperties"] is False
+     generated = (json.dumps(schema, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
+     assert sha256(generated).hexdigest() == (
+-        "a1c0bed2054e0f6af4885fadab8eb2668c739ff6541cf7fb57661b3c48620a2d")
++        "ac6abc79643a7c20b9569be57e5f78648fdb3fec5953ea90bc1558dfe2f861a6")
+     root = Path(__file__).resolve().parents[4]
+     assert (root / "docs/specs/derivatives/fase3/schemas/previa.schema.json").read_bytes() == (
+         generated)
+@@ -436,3 +437,51 @@ def test_g3_refuses_old_version_before_importing_v2_only_symbols(tmp_path: Path)
+                          capture_output=True, text=True, timeout=30, check=False)
+     assert run.returncode == 1
+     assert run.stderr.splitlines()[-1] == f"ImportError: {_PYDANTIC_REQUIRED}"
++
++
++def sale_draft(*declared: str) -> TicketDraft:
++    """Compra A e vende B; a declaração entra como o humano a escreveria."""
++    legs = (leg("A"), leg("B", Side.SELL))
++    return TicketDraft.model_validate(dict(draft()) | {"legs": legs, "untracked_sales": declared})
++
++
++def test_sc1_declaration_is_normalized_and_must_name_a_sale() -> None:
++    """A declaração vira maiúscula e ordenada; só nomeia venda da própria boleta."""
++    assert draft().untracked_sales == () and sale_draft("b").untracked_sales == ("B",)
++    four = tuple(leg(s, Side.SELL) for s in "DCBA")
++    many = TicketDraft.model_validate(dict(draft()) | {"legs": four,
++                                                      "untracked_sales": ("d", "a", "C", "b")})
++    assert many.untracked_sales == ("A", "B", "C", "D")
++    for declared, reason in ((("A",), "declaração sem venda correspondente"),
++                             (("Z",), "declaração sem venda correspondente"),
++                             (("B", "b"), "declaração duplicada")):
++        with pytest.raises(ValidationError, match=reason):
++            sale_draft(*declared)
++    for bad in (("",), ("B C",), (7,), "B", None):
++        with pytest.raises(ValidationError):
++            TicketDraft.model_validate(dict(sale_draft()) | {"untracked_sales": bad})
++    with pytest.raises(ValidationError):
++        TicketDraft.model_validate(dict(many) | {"untracked_sales": ("A", "B", "C", "D", "E")})
++    with pytest.raises(ValidationError):
++        sale_draft("B").untracked_sales = ()
++
++
++def test_sc2_declaration_is_signed_and_absent_when_empty() -> None:
++    """Sem declaração, bytes e resumo são os de antes; com ela, entram no que o clique assina."""
++    plain, declared = preview(sale_draft()), preview(sale_draft("B"))
++    assert "untracked_sales" not in plain.model_dump()
++    assert b"untracked_sales" not in canonical_bytes(plain)
++    assert canonical_bytes(declared).endswith(b',"untracked_sales":["B"]}')
++    assert canonical_bytes(declared).replace(b',"untracked_sales":["B"]', b"") == (
++        canonical_bytes(plain))
++    assert plain.digest != declared.digest
++    assert declared.model_dump(mode="json")["untracked_sales"] == ["B"]
++    again = Preview.model_validate_json(declared.model_dump_json(exclude={"digest"}))
++    assert again.untracked_sales == ("B",) and again.digest == declared.digest
++    from backend.derivatives.ticket.receipt import Receipt
++
++    receipt = Receipt()
++    receipt.append_preview(TIME, plain)
++    receipt.append_preview(TIME, declared)
++    first, second = (json.loads(event.payload)["preview"] for event in receipt.events)
++    assert "untracked_sales" not in first and second["untracked_sales"] == ["B"]
+diff --git a/tests/unit/derivatives/ticket/test_sequencing.py b/tests/unit/derivatives/ticket/test_sequencing.py
+index 26dbebf..2b714ad 100644
+--- a/tests/unit/derivatives/ticket/test_sequencing.py
++++ b/tests/unit/derivatives/ticket/test_sequencing.py
+@@ -1450,3 +1450,96 @@ def test_d4_two_buybacks_cannot_dispose_of_the_same_ten_wings() -> None:
+     assert book.available(plan, a, ticket="T2") == 0
+     with pytest.raises(SequenceRefusal, match="reserva indisponível"):
+         book.reserve(plan, a, "second-sale", 1, ticket="T2")
++
++
++def declared(*legs: Leg, series: tuple[str, ...] = ("B",), net: str = "-15",
++             gross: str = "15") -> TicketDraft:
++    """Boleta com venda declarada sem cobertura rastreada."""
++    return TicketDraft.model_validate(dict(draft(*legs, net=net, gross=gross))
++                                      | {"untracked_sales": series})
++
++
++def test_sc3_declared_sale_is_planned_without_a_source() -> None:
++    """A venda declarada entra no plano sem compra nem saldo; a não declarada segue recusada."""
++    plan = plan_legs(declared(SELL), position())
++    assert (plan.legs, plan.dependencies, plan.quotas) == ((SELL,), (("B", "B", False),), (10,))
++    assert plan.untracked(SELL) and plan.protections_for(SELL) == ("B",)
++    assert plan.quota(SELL, "B") == 10
++    with pytest.raises(SequenceRefusal, match="pareamento ausente ou ambíguo"):
++        plan_legs(draft(SELL, net="-15", gross="15"), position())
++    covered = plan_legs(draft(BUY, SELL), position())
++    assert not covered.untracked(SELL) and covered.dependencies == (("B", "A", False),)
++    own = plan_legs(draft(leg("A", Side.SELL, "1"), net="-10", gross="10"),
++                    position(holding("A", 10), holding("B")))
++    assert not own.untracked(own.legs[0]) and own.dependencies == (("A", "A", True),)
++
++
++def test_sc4_declared_sale_must_have_no_tracked_cover() -> None:
++    """Declarar venda que o plano cobre, ou que vende saldo próprio, é contradição e recusa."""
++    refusal = "venda declarada tem cobertura rastreada"
++    with pytest.raises(SequenceRefusal, match=refusal):
++        plan_legs(declared(BUY, SELL, net="-5", gross="25"), position())
++    with pytest.raises(SequenceRefusal, match=refusal):
++        plan_legs(declared(SELL), position(holding("A"), holding("B", 10)))
++    with pytest.raises(SequenceRefusal, match=refusal):
++        plan_legs(declared(leg("A", Side.SELL, "1"), series=("A",), net="-10", gross="10"),
++                  position(holding("A", 10), holding("B", -10)))
++    with pytest.raises(SequenceRefusal, match="posição ausente ou duplicada"):
++        plan_legs(declared(leg("Z", Side.SELL, "1"), series=("Z",), net="-10", gross="10"),
++                  position())
++    short = Position(account="sim", holdings=(holding("A"), holding("B", -5)), pairs=())
++    assert plan_legs(declared(SELL), short).dependencies == (("B", "B", False),)
++
++
++def test_sc5_mixed_ticket_keeps_the_covered_sale_on_its_protection() -> None:
++    """Na boleta mista, só a venda declarada fica sem fonte; a coberta segue presa à compra."""
++    other = leg("C", Side.SELL, "0.80")
++    rows = position(holding("A"), holding("B"), holding("C"))
++    plan = plan_legs(declared(BUY, SELL, other, series=("C",), net="-13", gross="33"), rows)
++    assert plan.dependencies == (("B", "A", False), ("C", "C", False))
++    assert (plan.untracked(SELL), plan.untracked(other)) == (False, True)
++    book = ReservationBook()
++    book.admit(plan, ticket="T1")
++    assert (book.available(plan, SELL, ticket="T1"),
++            book.available(plan, other, ticket="T1")) == (0, 10)
++    book.confirm_buy(plan, BUY, "b1", 4, ticket="T1")
++    assert (book.available(plan, SELL, ticket="T1"),
++            book.available(plan, other, ticket="T1")) == (4, 10)
++
++
++def test_sc6_book_gives_a_declared_sale_its_own_quantity_and_nothing_else() -> None:
++    """A venda declarada reserva até a própria quantidade e não toca outras boletas."""
++    sale = leg("B", Side.SELL, "1.50", 9, 3)
++    plan = plan_legs(declared(sale, net="-13.50", gross="13.50"), position())
++    book = ReservationBook()
++    book.admit(plan, ticket="T2")
++    assert book.available(plan, sale, ticket="T2") == 9
++    assert book.available(plan, sale, ticket="T2", origin="T1") == 0
++    with pytest.raises(SequenceRefusal, match="reserva indisponível"):
++        book.reserve(plan, sale, "big", 12, ticket="T2")
++    with pytest.raises(SequenceRefusal, match="reserva indisponível"):
++        book.reserve(plan, sale, "odd", 4, ticket="T2")
++    book.reserve(plan, sale, "o1", 6, ticket="T2")
++    assert book.available(plan, sale, ticket="T2") == 3
++    book.confirm_sale("sim", "o1", "s1", 2)
++    book.confirm_release("sim", "o1", 4)
++    assert book.available(plan, sale, ticket="T2") == 6
++    covered = plan_legs(draft(BUY, SELL), position())
++    book.admit(covered, ticket="T1")
++    assert book.available(covered, SELL, ticket="T1") == 0
++    book.confirm_buy(covered, BUY, "b1", 10, ticket="T1")
++    assert book.available(covered, SELL, ticket="T1") == 10
++    assert book.available(plan, sale, ticket="T2") == 6
++    book.freeze("sim", "B")
++    assert book.available(plan, sale, ticket="T2") == 0
++    with pytest.raises(SequenceRefusal, match="série com fato externo"):
++        book.admissible(plan, ticket="T2")
++
++
++def test_sc7_declared_sale_on_an_existing_short_is_not_a_buyback() -> None:
++    """Com saldo já vendido e sem par, a venda declarada soma a própria quantidade."""
++    short = Position(account="sim", holdings=(holding("A"), holding("B", -5)), pairs=())
++    plan = plan_legs(declared(SELL), short)
++    book = ReservationBook()
++    book.admit(plan, ticket="T1")
++    assert book.available(plan, SELL, ticket="T1") == 10
