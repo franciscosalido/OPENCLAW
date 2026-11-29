@@ -69,6 +69,10 @@ jobs:
           tests/integration/test_finlib_repositories_assets_live.py::test_finlib_asset_repositories_flow_idempotency_and_atomicity
           tests/integration/test_pr09_pg_stat_statements_live.py::test_pr09_pg_stat_report_live_parseable
           IDS
+      - name: Transferir os logs do contêiner ao runner
+        if: always()
+        shell: bash
+        run: sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/evidence"
       - name: Arquivar as saídas
         if: always()
         uses: actions/upload-artifact@v4
