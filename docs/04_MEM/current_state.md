@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-11-29 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado por Francisco (`fb95fb0`); DL4-PR03E1 (venda declarada sem cobertura rastreada, motor) com cartão escrito; DL4-PR03E2 (visão e tela) vem depois.
+**Última atualização:** 2026-11-29 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 no PR #206 com NO-GO do revisor por B-1, destravado pelo Adendo 1; decisão D-1 aguardando Francisco; DL4-PR03E2 vem depois.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -145,6 +145,18 @@ de decisão antes de dado real (M4).
   declarada; sessão `bova_descoberta`; G21 e G22. **Não muda guarda, visão, tela nem
   recibo.** Esperado: 11.756 aprovados, 16 pulados; os 13 arquivos das seis sessões
   idênticos; vermelho com 17 falhas e 715 aprovações na boleta; 27 mutantes.
+- **PR #206, NO-GO do revisor (29/11/2026) e Adendo 1:** B-1 — a série declarada podia ser,
+  ela mesma, a fonte de proteção de outra venda da boleta (autorização de cobertura). Erro
+  do planejador no desenho. Correção de uma linha em `plan_legs` e SC4 reforçado, em
+  `claude/derivativos/cards/DL4-PR03E1_ADENDO_1.md`, com `DL4-PR03E1_ADENDO_1.patch`
+  (`2bca70bfa241…`, sobre `0b426a0`) e `DL4-PR03E1_verifica_v2.sh`. Contagens inalteradas
+  (732 e 11.756); 30 mutantes.
+- **Ambiente do Mac:** as 7 falhas da parada vêm de `ALL_PROXY` (proxy SOCKS sem `socksio`),
+  provado na base pelo revisor. O portão roda sem `ALL_PROXY` e `all_proxy`; não instalar
+  `socksio`.
+- **D-1, aguardando Francisco:** entre boletas, a venda declarada de uma série pode zerar a
+  proteção rastreada de outra boleta, nas duas ordens. «Cobertura rastreada» inclui o livro
+  de reservas ou só a foto? Se incluir, vira cartão próprio (DL4-PR03E1B) antes do E2.
 - **Trava de sequência:** o DL4-PR04 não começa antes do DL4-PR03E2. Entre o E1 e o E2 a
   tela mostra a venda declarada sem o aviso de verificação que o Adendo 2 exige.
 - **Implementador:** PR em rascunho antes do primeiro commit; vermelho, depois verde;
