@@ -2453,19 +2453,32 @@ def test_sc10_mixed_ticket_sends_the_declared_sale_and_holds_the_covered_one(s: 
     assert e.orders[A] == O.FILLED and s.submitted()[-1] == (B, 10, D("1.50"), at(3))
 
 
-def test_sc11_declared_sale_of_another_ticket_never_uses_this_tickets_protection(
-        s: Session) -> None:
-    """Duas boletas na mesma série: a declarada sai sozinha; a coberta ainda espera a compra."""
-    covered = s.new()
-    loose = untracked(s, SELL)
+def test_sc11_declared_and_covered_sale_of_one_series_exclude_each_other(s: Session) -> None:
+    """Duas boletas vendem a mesma série: a segunda a confirmar é recusada, nas duas ordens."""
+    covered, late = s.new(), untracked(s, SELL)
     covered.confirm(s.dec(covered), at(2))
-    loose.confirm(s.dec(loose), at(2))
-    assert s.submitted() == [(A, 10, D("1"), at(2)), ("T2:B:1", 10, D("1.50"), at(2))]
-    s.q("B", 3, bid="1.50", size=10)
-    assert loose.state == T.COMPLETED and covered.orders == {A: O.LIVE}
-    assert len(s.submitted()) == 2
+    with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
+        late.confirm(s.dec(late), at(3))
+    assert late.state == T.DRAFT and s.submitted() == [(A, 10, D("1"), at(2))]
+    assert late.reading(at(3)).refusal == "venda declarada tem cobertura rastreada"
     s.q("A", 4, ask="1")
     assert s.submitted()[-1] == (B, 10, D("1.50"), at(4))
+    s.q("B", 5, bid="1.50", size=10)
+    assert covered.state == T.COMPLETED
+    with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
+        late.confirm(s.dec(late), at(6))
+
+    other = Session()
+    covered, first = other.new(), untracked(other, SELL)
+    first.confirm(other.dec(first), at(2))
+    with pytest.raises(SequenceRefusal, match="série com venda declarada em outra boleta"):
+        covered.confirm(other.dec(covered), at(3))
+    assert covered.state == T.DRAFT and other.submitted() == [("T2:B:1", 10, D("1.50"), at(2))]
+    assert covered.reading(at(3)).refusal == "série com venda declarada em outra boleta"
+    other.q("B", 4, bid="1.50", size=10)
+    assert first.state == T.COMPLETED
+    with pytest.raises(SequenceRefusal, match="série com venda declarada em outra boleta"):
+        covered.confirm(other.dec(covered), at(5))
 
 
 def test_sc12_guards_treat_the_declared_sale_like_any_leg(s: Session) -> None:
