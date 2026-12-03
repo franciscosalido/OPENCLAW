@@ -226,7 +226,7 @@ def render_ticket(view: TicketView) -> str:
     legs = "; ".join(f"{leg.lado_rotulo} {leg.serie}: {_guard_text(leg.guarda)}"
                      for leg in view.pernas)
     loose = ", ".join(leg.serie for leg in view.pernas if leg.sem_cobertura_rastreada)
-    check = "" if not loose else _tag(
+    check = "" if not any(leg.sem_cobertura_rastreada for leg in view.pernas) else _tag(
         "p", "verificacao", f"Cuidado: venda {UNTRACKED} de {loose}. O QUIMERA não confirma a "
         "cobertura nem estima a garantia. Quem verifica é você, antes de confirmar.",
         "verificacao cautela")
