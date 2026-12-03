@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C (D-3 e L-1) com cartão pronto, aguardando o «sim» de Francisco na D-3; depois DL4-PR03E2.
+**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C (D-3 e L-1) com cartão liberado ao implementador (D-3: sim); depois DL4-PR03E2.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -184,7 +184,7 @@ de decisão antes de dado real (M4).
   mutantes.
 - **PR #207 integrado em `ada1c54` (30/11/2026), GO do revisor** na cabeça `7b2fd9b`. B-2
   fechado nas duas ordens.
-- **DL4-PR03E1C (cartão pronto, AGUARDA o «sim» de Francisco na D-3):**
+- **DL4-PR03E1C (cartão liberado; D-3 decidida por Francisco em 03/12/2026: sim, recusar):**
   `claude/derivativos/cards/DL4-PR03E1C_SUPERCARD.md`, com `DL4-PR03E1C_PROTOTIPO.patch`
   (`c644b99150d2…`, sobre `ada1c54`) e `DL4-PR03E1C_verifica.sh` (`94138f6c0a7a…`).
   D-3: a venda declarada da ponta comprada de um par da foto é recusada no plano (hoje é
@@ -192,7 +192,7 @@ de decisão antes de dado real (M4).
   conta de `_sold`. `sequencing.py` em 522 linhas; SC4, SC14, SC15 e SC16 mudam; nenhum
   teste novo. Esperado: 735 e 11.759/16; vermelho 1 e 734; 15 arquivos idênticos; 53
   mutantes derrubados e o 44 equivalente. A outra saída (foto descartar pares zerados)
-  quebra 274 testes e impede abrir trava nova. Se Francisco vetar, sobra só a L-1.
+  quebra 274 testes e impede abrir trava nova.
 - **Pendência (N-1 do revisor, duas vezes):** `reserve` e `confirm_buy` sem `admit`
   contornam a admissão; sem caminho de produção. Cartão futuro: recusar, como o `settle_buy`.
 - **Trava de sequência:** o DL4-PR04 não começa antes do DL4-PR03E2. Entre o E1 e o E2 a
