@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C (D-3 e L-1) com cartão liberado ao implementador (D-3: sim); depois DL4-PR03E2.
+**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D (D-4 e L-2) com cartão pronto, aguardando a D-4 de Francisco; depois DL4-PR03E2.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -193,6 +193,25 @@ de decisão antes de dado real (M4).
   teste novo. Esperado: 735 e 11.759/16; vermelho 1 e 734; 15 arquivos idênticos; 53
   mutantes derrubados e o 44 equivalente. A outra saída (foto descartar pares zerados)
   quebra 274 testes e impede abrir trava nova.
+- **PR #208 integrado em `531b57e` (03/12/2026), GO do revisor** na cabeça `caa4dc0`.
+- **DL4-PR03E1D (cartão pronto, AGUARDA a D-4 de Francisco):**
+  `claude/derivativos/cards/DL4-PR03E1D_SUPERCARD.md`. Anexos no Mac, em
+  `~/projetos/OPENCLAW/reports/fase04/DL4-PR03E1D/planejador/`, com SHA-256 conferido no
+  local (patch `1b00b4a4da00…`, `verifica.sh` `292f18f628c6…`, três sondas). D-4: a venda
+  declarada da ponta vendida de par zerado é aceita e trava a conta (390 de 2.520 na
+  sonda). O cartão executa a opção (a): série que aparece em qualquer par da foto não pode
+  ser declarada; sai o código que fica inalcançável (`candidates`, `paired` e a regra do
+  Adendo 1 do E1B no livro), com equivalência medida em 210.864 admissões. L-2 no SC4; L-1
+  passa do SC16 (que sai) para o SC14; SC11 troca de assunto. Esperado: 734 na boleta;
+  11.758 aprovados, 16 pulados; vermelho 2 e 732; `sequencing.py` em 519 linhas; 52
+  mutantes derrubados, o 44 equivalente, 13 extintos.
+- **Nota N-4 (nova, do planejador):** foto com vendida de duas proteções (borboleta) fica
+  inválida depois de qualquer execução que mexa numa asa ou na vendida, se os pares não
+  forem redeclarados. Anterior a estes cartões, sem venda declarada. Pendência.
+- **Regras de entrega (cobrança do revisor, §6 do relatório de `caa4dc0`):** anexos no
+  local combinado e com SHA conferido lá antes de liberar; cada regra nova atacada no
+  espelho e nas dimensões (pares, saldos das duas pontas, autorizações) pelo planejador;
+  portão Linux em Linux nativo ou `arm64`, nunca `amd64` emulado.
 - **Pendência (N-1 do revisor, duas vezes):** `reserve` e `confirm_buy` sem `admit`
   contornam a admissão; sem caminho de produção. Cartão futuro: recusar, como o `settle_buy`.
 - **Trava de sequência:** o DL4-PR04 não começa antes do DL4-PR03E2. Entre o E1 e o E2 a
