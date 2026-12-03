@@ -1517,6 +1517,13 @@ def test_sc4_declared_sale_must_have_no_tracked_cover() -> None:
     loose = plan_legs(declared(leg("A", Side.SELL, "1"), series=("A",), net="-10", gross="10"),
                       Position(account="sim", holdings=rows, pairs=(("X", "B"),)))
     assert loose.dependencies == (("A", "A", False),)
+    long_end = declared(leg("A", Side.SELL, "1"), series=("A",), net="-10", gross="10")
+    with pytest.raises(SequenceRefusal, match=refusal):
+        plan_legs(long_end, position())
+    bare = Position(account="sim", holdings=(holding("A"), holding("B")), pairs=())
+    assert plan_legs(long_end, bare).dependencies == (("A", "A", False),)
+    with pytest.raises(SequenceRefusal, match=refusal):
+        plan_legs(authorized(long_end, ("A", "T1", 4)), bare)
 
 
 def test_sc5_mixed_ticket_keeps_the_covered_sale_on_its_protection() -> None:
@@ -1574,11 +1581,12 @@ def test_sc7_declared_sale_on_an_existing_short_is_not_a_buyback() -> None:
 def test_sc14_book_refuses_a_declared_series_that_another_ticket_tracks() -> None:
     """Entre boletas e nas duas ordens: série declarada e série de compra não convivem."""
     sale = leg("A", Side.SELL, "1")
-    loose = plan_legs(declared(sale, series=("A",), net="-10", gross="10"), position())
-    covered = plan_legs(draft(BUY, SELL), position())
+    bare = Position(account="sim", holdings=(holding("A"), holding("B")), pairs=())
+    loose = plan_legs(declared(sale, series=("A",), net="-10", gross="10"), bare)
+    covered = plan_legs(draft(BUY, net="10", gross="10"), bare)
     declared_cover = "venda declarada tem cobertura rastreada"
     declared_elsewhere = "série com venda declarada em outra boleta"
-    apart = position().model_copy(update={"account": "outra"})
+    apart = bare.model_copy(update={"account": "outra"})
     loose_apart = plan_legs(loose.draft, apart)
     covered_apart = plan_legs(covered.draft, apart)
 
@@ -1633,7 +1641,7 @@ def test_sc14_book_refuses_a_declared_series_that_another_ticket_tracks() -> Non
     book = ReservationBook()
     book.admit(loose, ticket="T2")
     book.admit(loose, ticket="T3")
-    other = plan_legs(declared(SELL), position())
+    other = plan_legs(declared(SELL), bare)
     book.admit(other, ticket="T4")
     assert book.available(loose, sale, ticket="T3") == 10
 
@@ -1695,3 +1703,13 @@ def test_sc16_book_refuses_one_series_sold_covered_and_declared() -> None:
         book.admit(covered, ticket="T1")
     book.close("sim", "T2")
     book.admit(covered, ticket="T1")
+
+    book = ReservationBook()
+    loose_apart = plan_legs(loose.draft, apart)
+    book.admit(loose, ticket="T1")
+    book.close("sim", "T1")
+    book.admit(loose_apart, ticket="T1")
+    book.reserve(loose_apart, SELL, "o1", 10, ticket="T1")
+    book.admissible(covered, ticket="T2")
+    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
+        book.admissible(plan_legs(covered.draft, apart), ticket="T2")
