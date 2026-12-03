@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D (D-4 e L-2) com cartão liberado ao implementador (D-4: opção (a)); depois DL4-PR03E2.
+**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 (visão e tela) com cartão liberado ao implementador; depois DL4-PR03E2.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -205,6 +205,20 @@ de decisão antes de dado real (M4).
   passa do SC16 (que sai) para o SC14; SC11 troca de assunto. Esperado: 734 na boleta;
   11.758 aprovados, 16 pulados; vermelho 2 e 732; `sequencing.py` em 519 linhas; 52
   mutantes derrubados, o 44 equivalente, 13 extintos.
+- **PR #209 integrado em `cf38aba` (03/12/2026), GO do revisor** na cabeça `2e95912`. A D-4
+  está fechada: nenhuma venda declarada aceita trava mais a foto seguinte.
+- **DL4-PR03E2 (cartão liberado ao implementador, 03/12/2026):**
+  `claude/derivativos/cards/DL4-PR03E2_SUPERCARD.md`. Anexos no Mac, em
+  `~/projetos/OPENCLAW/reports/fase04/DL4-PR03E2/planejador/`, com SHA-256 conferido no
+  local (patch `64c784a8bf0a…`, `verifica.sh` `559cecdd11d7…`, mutantes, medidor de telas e
+  três imagens). Visão formato 3 (`sem_cobertura_rastreada` por perna); tela com marca na
+  perna, aviso de verificação, «perda ilimitada» por extenso, «não há compra nesta
+  boleta», S-1 e T1 a T3; gabarito com a quarta foto (24 respostas); L-3, L-4 e N-6 como
+  reforço de teste. Esperado: 737 na boleta; 11.761 aprovados, 16 pulados; vermelho 14 e
+  723; 15 arquivos das sessões idênticos; 42 mutantes novos; tabela de 1.422 para 1.197 px.
+  Não muda o motor. Depois dele, DL4-PR04 (antes, Francisco responde a L2).
+- **Critério de integração, daqui em diante:** as falhas da base, medidas no mesmo
+  ambiente e comparadas pelos IDs; sem número fixo.
 - **Nota N-4 (nova, do planejador):** foto com vendida de duas proteções (borboleta) fica
   inválida depois de qualquer execução que mexa numa asa ou na vendida, se os pares não
   forem redeclarados. Anterior a estes cartões, sem venda declarada. Pendência.
