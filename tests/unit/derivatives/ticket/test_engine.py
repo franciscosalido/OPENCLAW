@@ -2509,10 +2509,18 @@ def test_sc15_declared_series_and_tracked_purchase_exclude_each_other(s: Session
     """A segunda boleta a confirmar é recusada, fica em rascunho e não envia nada."""
     sale = leg("A", Side.SELL, "1.00")
 
-    def loose(session: Session) -> TicketEngine:
-        return untracked(session, sale, series=("A",), net="-10", gross="10")
+    bare = Position(account="sim", holdings=position().holdings, pairs=())
 
-    covered, late = s.new(), loose(s)
+    def loose(session: Session) -> TicketEngine:
+        return untracked(session, sale, series=("A",), net="-10", gross="10", pos=bare)
+
+    def buyer(session: Session) -> TicketEngine:
+        e = session.engine(f"T{len(session.receipts) + 1}", bare)
+        d = draft(BUY, net="10", gross="10")
+        e.propose(d.model_copy(update=dict(send_deadline=END, order_validity=CLOSE)), NOW)
+        return e
+
+    covered, late = buyer(s), loose(s)
     covered.confirm(s.dec(covered), at(2))
     with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
         late.confirm(s.dec(late), at(3))
@@ -2520,7 +2528,7 @@ def test_sc15_declared_series_and_tracked_purchase_exclude_each_other(s: Session
     assert late.reading(at(3)).refusal == "venda declarada tem cobertura rastreada"
 
     other = Session()
-    covered, first = other.new(), loose(other)
+    covered, first = buyer(other), loose(other)
     first.confirm(other.dec(first), at(2))
     with pytest.raises(SequenceRefusal, match="série com venda declarada em outra boleta"):
         covered.confirm(other.dec(covered), at(3))
