@@ -157,7 +157,8 @@ def plan_legs(draft: TicketDraft, position: Position) -> LegPlan:
         if sale.symbol in draft.untracked_sales:
             held = rows[sale.symbol].balance
             paired = held < 0 and any(short == sale.symbol for _, short in position.pairs)
-            if candidates or held > 0 or paired or sale.symbol in remaining:
+            if (candidates or held > 0 or paired or sale.symbol in remaining
+                    or sale.symbol in longs):
                 raise SequenceRefusal("venda declarada tem cobertura rastreada")
             dependencies.append((sale.symbol, sale.symbol, False))
             quotas.append(sale.quantity)
