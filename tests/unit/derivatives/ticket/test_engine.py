@@ -27,7 +27,7 @@ from config.ticket_sim_config_model import load_ticket_sim_config
 from tests.unit.derivatives.ticket.test_guards import NOW, CLOSE, quote
 from tests.unit.derivatives.ticket.test_models import PRICE
 from tests.unit.derivatives.ticket.test_sequencing import (
-    BUY, SELL, authorized, declared, close_plan, draft, holding, leg, position, sale_only,
+    BUY, SELL, authorized, bare, declared, close_plan, draft, holding, leg, position, sale_only,
     open_butterfly, shared_source_plan, unwind_butterfly, wing_draft, wing_photo,
 )
 from tests.unit.derivatives.ticket.test_trigger import SPEC, trade
@@ -2403,7 +2403,7 @@ def test_progress_s6_partial_single_leg_close_has_unwind_label(s: Session) -> No
 def untracked(s: Session, *legs: Leg, series: tuple[str, ...] = ("B",), net: str = "-15",
               gross: str = "15", pos: Position | None = None) -> TicketEngine:
     """Propõe uma boleta com venda declarada sem cobertura rastreada."""
-    e = s.engine(f"T{len(s.receipts) + 1}", pos or position())
+    e = s.engine(f"T{len(s.receipts) + 1}", pos or bare())
     d = declared(*legs, series=series, net=net, gross=gross)
     e.propose(d.model_copy(update=dict(send_deadline=END, order_validity=CLOSE)), NOW)
     return e
@@ -2436,7 +2436,7 @@ def test_sc9_undeclared_sale_is_still_refused_and_leaves_no_preview(s: Session) 
         e.propose(plain, NOW)
     assert e.preview is None and not s.receipts[0].events and not s.submitted()
     with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
-        untracked(s, BUY, SELL, net="-5", gross="25")
+        untracked(s, BUY, SELL, net="-5", gross="25", pos=position())
 
 
 def test_sc10_mixed_ticket_sends_the_declared_sale_and_holds_the_covered_one(s: Session) -> None:
@@ -2453,32 +2453,15 @@ def test_sc10_mixed_ticket_sends_the_declared_sale_and_holds_the_covered_one(s: 
     assert e.orders[A] == O.FILLED and s.submitted()[-1] == (B, 10, D("1.50"), at(3))
 
 
-def test_sc11_declared_and_covered_sale_of_one_series_exclude_each_other(s: Session) -> None:
-    """Duas boletas vendem a mesma série: a segunda a confirmar é recusada, nas duas ordens."""
-    covered, late = s.new(), untracked(s, SELL)
+def test_sc11_declared_sale_of_a_paired_series_never_reaches_the_preview(s: Session) -> None:
+    """Na foto que traz o par, a venda declarada de qualquer das pontas é recusada na proposta."""
+    for number, sale in enumerate((SELL, leg("A", Side.SELL, "1")), start=1):
+        with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
+            untracked(s, sale, series=(sale.symbol,), pos=position())
+        assert len(s.receipts) == number and not s.receipts[-1].events and not s.submitted()
+    covered = s.new()
     covered.confirm(s.dec(covered), at(2))
-    with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
-        late.confirm(s.dec(late), at(3))
-    assert late.state == T.DRAFT and s.submitted() == [(A, 10, D("1"), at(2))]
-    assert late.reading(at(3)).refusal == "venda declarada tem cobertura rastreada"
-    s.q("A", 4, ask="1")
-    assert s.submitted()[-1] == (B, 10, D("1.50"), at(4))
-    s.q("B", 5, bid="1.50", size=10)
-    assert covered.state == T.COMPLETED
-    with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
-        late.confirm(s.dec(late), at(6))
-
-    other = Session()
-    covered, first = other.new(), untracked(other, SELL)
-    first.confirm(other.dec(first), at(2))
-    with pytest.raises(SequenceRefusal, match="série com venda declarada em outra boleta"):
-        covered.confirm(other.dec(covered), at(3))
-    assert covered.state == T.DRAFT and other.submitted() == [("T2:B:1", 10, D("1.50"), at(2))]
-    assert covered.reading(at(3)).refusal == "série com venda declarada em outra boleta"
-    other.q("B", 4, bid="1.50", size=10)
-    assert first.state == T.COMPLETED
-    with pytest.raises(SequenceRefusal, match="série com venda declarada em outra boleta"):
-        covered.confirm(other.dec(covered), at(5))
+    assert s.submitted() == [("T3:A:1", 10, D("1"), at(2))]
 
 
 def test_sc12_guards_treat_the_declared_sale_like_any_leg(s: Session) -> None:
