@@ -23,7 +23,7 @@ from backend.derivatives.ticket.replay import Phase
 from backend.derivatives.ticket.session import ReplaySession
 from backend.derivatives.ticket.state import TicketState
 
-VIEW_FORMAT: Final = 2
+VIEW_FORMAT: Final = 3
 NOTICE = "SIMULADO — dados sintéticos em replay; nenhuma ordem real."
 SIDE_LABELS_PT = {Side.BUY: "Compra", Side.SELL: "Venda"}
 _CENT = Decimal("0.01")
@@ -81,11 +81,12 @@ class QuoteView(_Frozen):
 
 
 class LegView(_Frozen):
-    """Perna assinada, identidade da série na foto, cotação e guarda próprias."""
+    """Perna assinada, declaração de venda, identidade da série, cotação e guarda próprias."""
 
     serie: str
     lado: Side
     lado_rotulo: str
+    sem_cobertura_rastreada: bool
     quantidade: int
     lote: int
     preco_limite: Money
@@ -153,7 +154,7 @@ class AdvanceView(_Frozen):
 class TicketView(_Frozen):
     """Modelo de tela versionado de uma boleta em replay."""
 
-    formato: Annotated[Literal[2], BeforeValidator(_integer_only)]
+    formato: Annotated[Literal[3], BeforeValidator(_integer_only)]
     aviso: str
     ambiente: Environment
     boleta: str
@@ -264,6 +265,7 @@ def ticket_view(session: ReplaySession, ticket: str, now: datetime) -> TicketVie
     rows = {row.symbol: row for row in reading.position.holdings}
     legs = tuple(
         LegView(serie=leg.symbol, lado=leg.side, lado_rotulo=SIDE_LABELS_PT[leg.side],
+                sem_cobertura_rastreada=leg.symbol in preview.untracked_sales,
                 quantidade=leg.quantity, lote=leg.lot_size, preco_limite=leg.limit_price,
                 ativo=rows[leg.symbol].underlying, tipo=rows[leg.symbol].kind,
                 modalidade=rows[leg.symbol].style,

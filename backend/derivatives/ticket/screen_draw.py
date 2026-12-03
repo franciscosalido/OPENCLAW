@@ -6,6 +6,7 @@ from html import escape
 
 WIDTH, LEFT, RIGHT = 600, 60, 540
 CURVE_TOP, CURVE_BOTTOM = 24, 104
+CLEARANCE = 48
 
 
 def _place(value: Fraction, low: Fraction, high: Fraction, start: int, end: int) -> str:
@@ -56,17 +57,26 @@ def curve(points: Sequence[tuple[Decimal, Decimal, str, str]], final_slope: Deci
              f'<line x1="{LEFT}" y1="{zero}" x2="{RIGHT}" y2="{zero}" class="zero"/>',
              '<polyline class="linha" points="'
              + " ".join(",".join(xy(spot, result)) for spot, result in line) + '"/>']
+    evens = [(xy(Fraction(value), Fraction(0))[0], shown) for value, shown in breakevens
+             if low <= Fraction(value) <= high]
     for spot, result, (_, _, shown, worth) in zip(spots[1:], results[1:], points[1:],
                                                   strict=True):
         x, y = xy(spot, result)
         tone, shift = ("v neg", 16) if result < 0 else ("v", -8)
+        near = [gap for gap in (float(even) - float(x) for even, _ in evens)
+                if abs(gap) < CLEARANCE]
+        # O valor se afasta da linha de equilíbrio vizinha, para o lado oposto a ela.
+        if not near:
+            at, anchor = x, "middle"
+        elif min(near, key=abs) >= 0:
+            at, anchor = f"{float(x) - 6:.1f}", "end"
+        else:
+            at, anchor = f"{float(x) + 6:.1f}", "start"
         parts.append(f'<text x="{x}" y="136" class="t" text-anchor="middle">{escape(shown)}'
-                     f'</text><text x="{x}" y="{float(y) + shift:.1f}" class="{tone}" '
-                     f'text-anchor="middle">{escape(worth)}</text>')
-    for value, shown in breakevens:
-        if low <= Fraction(value) <= high:
-            x = xy(Fraction(value), Fraction(0))[0]
-            parts.append(f'<line x1="{x}" y1="{CURVE_TOP - 8}" x2="{x}" y2="{CURVE_BOTTOM + 20}" '
-                         f'class="eq"/><text x="{x}" y="151" class="v" text-anchor="middle">'
-                         f"{escape(shown)}</text>")
+                     f'</text><text x="{at}" y="{float(y) + shift:.1f}" class="{tone}" '
+                     f'text-anchor="{anchor}">{escape(worth)}</text>')
+    for x, shown in evens:
+        parts.append(f'<line x1="{x}" y1="{CURVE_TOP - 8}" x2="{x}" y2="{CURVE_BOTTOM + 20}" '
+                     f'class="eq"/><text x="{x}" y="151" class="v" text-anchor="middle">'
+                     f"{escape(shown)}</text>")
     return "".join(parts) + "</svg>"

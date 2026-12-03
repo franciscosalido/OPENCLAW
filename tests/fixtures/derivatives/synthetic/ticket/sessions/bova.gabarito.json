@@ -55,6 +55,21 @@
     "BLOCKED: spread aberto, pouca profundidade, leilão",
     "não avança: spread aberto, pouca profundidade, leilão"
    ]
+  },
+  {
+   "sessao": "bova_descoberta",
+   "passos": 1,
+   "avanca_ate": 2,
+   "boleta": "T1",
+   "instante": "2026-11-25T14:00:02Z",
+   "respostas": [
+    "Venda 100 BOVAA1600 (CALL 160.00) a 0.95, sem cobertura rastreada",
+    "recebe no mínimo 95.00; bruto até 95.00",
+    "não há compra nesta boleta; pior resultado no vencimento perda ilimitada",
+    "BOVAA1600 1.0 s; foto bova-descoberta-2",
+    "OK: sem aviso",
+    "pode confirmar"
+   ]
   }
  ]
 }

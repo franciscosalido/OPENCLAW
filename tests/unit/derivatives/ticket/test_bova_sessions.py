@@ -16,7 +16,7 @@ from tests.unit.derivatives.ticket.test_view import REFUSALS, answers, official
 SESSIONS = ("bova_calmo", "bova_vencida", "bova_adverso")
 DECLARED = "bova_descoberta"
 GABARITO = FIXTURES / "bova.gabarito.json"
-GABARITO_SHA = "c0c3c72fa53a8237bc4cda0a7c9559def9a64244ea831fa8178af47d63abf82a"
+GABARITO_SHA = "a3d18f62cb7a67b6d4962d75c03e76289baae1fcdbab8e71866ec1c76966f48a"
 FILES_SHA = {
     "bova_calmo.replay.json":
         "ff7494c11c1adc7b859c43768a4834f48ff12cda0013c49eb7a11bfc8d540cfa",
@@ -67,6 +67,14 @@ ANSWERS = {
         "BOVAA1550 2.0 s, BOVAA1600 1.0 s; foto bova-adverso-2",
         "BLOCKED: spread aberto, pouca profundidade, leilão",
         "não avança: spread aberto, pouca profundidade, leilão",
+    ],
+    "bova_descoberta": [
+        "Venda 100 BOVAA1600 (CALL 160.00) a 0.95, sem cobertura rastreada",
+        "recebe no mínimo 95.00; bruto até 95.00",
+        "não há compra nesta boleta; pior resultado no vencimento perda ilimitada",
+        "BOVAA1600 1.0 s; foto bova-descoberta-2",
+        "OK: sem aviso",
+        "pode confirmar",
     ],
 }
 
@@ -134,12 +142,13 @@ def test_b2_files_and_answer_key_are_pinned() -> None:
             for f in key["fotos"]] == [
         ("bova_calmo", 1, 2, "T1", "2026-11-25T14:00:02Z"),
         ("bova_vencida", 1, 3, "T1", "2026-11-25T14:00:20Z"),
-        ("bova_adverso", 1, 2, "T1", "2026-11-25T14:00:02Z")]
+        ("bova_adverso", 1, 2, "T1", "2026-11-25T14:00:02Z"),
+        ("bova_descoberta", 1, 2, "T1", "2026-11-25T14:00:02Z")]
     assert {f["sessao"]: f["respostas"] for f in key["fotos"]} == ANSWERS
-    assert sum(len(f["respostas"]) for f in key["fotos"]) == 18
+    assert sum(len(f["respostas"]) for f in key["fotos"]) == 24
 
 
-def test_b3_view_gives_the_eighteen_answers() -> None:
+def test_b3_view_gives_the_twenty_four_answers() -> None:
     """Em cada foto do gabarito, o leitor independente devolve as seis respostas."""
     key = json.loads(GABARITO.read_bytes())
     for foto in key["fotos"]:
@@ -257,7 +266,7 @@ def test_b7_script_runs_each_session_to_a_pinned_receipt(name: str, tmp_path: Pa
 
 
 def test_b8_answers_do_not_depend_on_the_callers_decimal_context() -> None:
-    """As dezoito respostas saem iguais sob precisão reduzida, com e sem armadilha."""
+    """As vinte e quatro respostas saem iguais sob precisão reduzida, com e sem armadilha."""
     key = json.loads(GABARITO.read_bytes())
     for trap in (True, False):
         with localcontext(Context(prec=3)) as context:

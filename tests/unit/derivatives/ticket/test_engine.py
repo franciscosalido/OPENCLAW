@@ -2459,6 +2459,7 @@ def test_sc11_declared_sale_of_a_paired_series_never_reaches_the_preview(s: Sess
         with pytest.raises(SequenceRefusal, match="venda declarada tem cobertura rastreada"):
             untracked(s, sale, series=(sale.symbol,), pos=position())
         assert len(s.receipts) == number and not s.receipts[-1].events and not s.submitted()
+        assert len(s.engines) == number and s.engines[-1].preview is None
     covered = s.new()
     covered.confirm(s.dec(covered), at(2))
     assert s.submitted() == [("T3:A:1", 10, D("1"), at(2))]

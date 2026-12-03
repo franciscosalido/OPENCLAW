@@ -18,6 +18,7 @@ KIND_LABELS_PT = {"CALL": "Call", "PUT": "Put"}
 STYLE_LABELS_PT = {"AMERICAN": ("🇺🇸", "Americana"), "EUROPEAN": ("🇪🇺", "Europeia")}
 DESTINATIONS_PT = {"SIMULATED": ("Simulador local", "D0 · nenhuma ordem sai desta máquina")}
 ABSENT = "—"
+UNTRACKED = "sem cobertura rastreada"
 _STYLE = (
     "body{font:15px/1.45 system-ui,sans-serif;color:#1a1d21;background:#f5f6f4;"
     "margin:1.2rem auto;max-width:92rem;padding:0 1.2rem;font-variant-numeric:tabular-nums}"
@@ -45,7 +46,11 @@ _STYLE = (
     "caption{text-align:left;padding:.5rem .7rem;color:#5e6670;border-bottom:1px solid #dce0e3}"
     "caption strong{color:#1a1d21}th,td{padding:.42rem .6rem;border-bottom:1px solid #dce0e3;"
     "text-align:left;white-space:nowrap}th{font-size:.8rem;color:#5e6670}"
-    ".num{text-align:right}.quebra{white-space:normal;min-width:12rem}"
+    "th,td{padding-left:.45rem;padding-right:.45rem}"
+    ".num{text-align:right}.quebra{white-space:normal;min-width:9rem}"
+    ".sem{display:block;white-space:normal;max-width:6.5rem;font-size:.75rem;font-weight:600}"
+    ".verificacao{margin:.5rem 0 0;padding:.3rem .5rem;font-weight:600}"
+    "@media(max-width:700px){.topo{flex-direction:column}.destino{min-width:0;margin:0 0 1rem}}"
     ".lado{display:inline-block;min-width:4rem;text-align:center;padding:.1rem .5rem;"
     "font-weight:700;border-radius:3px}.compra{color:#156c45;background:#e2f2e9}"
     ".venda{color:#a8231a;background:#fbe6e3}.mod{font-size:1.1rem}"
@@ -125,8 +130,10 @@ def _leg_row(index: int, leg: LegView) -> str:
     prefix, quote, mark = f"pernas.{index}", leg.cotacao, _guard_class(leg.guarda)
     side = "compra" if leg.lado == "BUY" else "venda"
     flag, style = STYLE_LABELS_PT.get(leg.modalidade or "", (ABSENT, "não informada"))
+    loose = _tag("span", f"{prefix}.sem_cobertura_rastreada", UNTRACKED, "sem cautela")
     cells = [f'<td><span data-campo="{prefix}.lado" class="lado {side}">'
-             f"{escape(leg.lado_rotulo)}</span></td>",
+             f"{escape(leg.lado_rotulo)}</span>"
+             f"{loose if leg.sem_cobertura_rastreada else ''}</td>",
              _cell(f"{prefix}.quantidade", str(leg.quantidade), "num"),
              _cell(f"{prefix}.serie", leg.serie),
              _cell(f"{prefix}.tipo", f"{KIND_LABELS_PT[leg.tipo]} {leg.ativo}"),
@@ -136,15 +143,14 @@ def _leg_row(index: int, leg: LegView) -> str:
              _cell(f"{prefix}.vencimento", leg.vencimento.strftime("%d/%m/%Y")),
              _cell(f"{prefix}.preco_limite", num(leg.preco_limite), "num")]
     if quote is None:
-        cells.append(f'<td data-campo="{prefix}.cotacao" class="alerta" colspan="7">'
+        cells.append(f'<td data-campo="{prefix}.cotacao" class="alerta" colspan="6">'
                      "sem cotação</td>")
     else:
-        stale = mark if STALE_QUOTE in leg.guarda.motivos else ""
+        stale = "cautela" if STALE_QUOTE in leg.guarda.motivos else ""
         cells += [_cell(f"{prefix}.cotacao.compra", _side(quote.compra, quote.compra_qtd), "num"),
                   _cell(f"{prefix}.cotacao.venda", _side(quote.venda, quote.venda_qtd), "num"),
                   _cell(f"{prefix}.cotacao.meio",
                         ABSENT if quote.meio is None else num(quote.meio), "num"),
-                  _cell(f"{prefix}.cotacao.data", quote.instante.strftime("%d/%m/%Y")),
                   _cell(f"{prefix}.cotacao.hora", quote.instante.strftime("%H:%M:%S")),
                   _cell(f"{prefix}.cotacao.idade_s", seconds(quote.idade_s),
                         f"num {stale}".strip()),
@@ -170,9 +176,9 @@ def _unit_panel(unit: UnitPriceView | None, reason: str | None) -> str:
             "Natural: compra no ask e venda no bid. À direita é pior para você.</p>")
 
 
-def _extreme(value: Decimal | None, unlimited: bool) -> tuple[str, str]:
+def _extreme(value: Decimal | None, unlimited: str | None) -> tuple[str, str]:
     if value is None:
-        return ("ilimitado" if unlimited else ABSENT), ""
+        return (unlimited or ABSENT), ("cautela" if unlimited == "perda ilimitada" else "")
     return brl(value), ("neg" if value < 0 else "")
 
 
@@ -186,14 +192,16 @@ def _expiry_panel(expiry: ExpiryView | None, reason: str | None) -> str:
 
 def _risk_items(view: TicketView) -> str:
     risk = view.risco
+    bought = any(leg.lado == "BUY" for leg in view.pernas)
     first = _item("risco.exposicao_montagem", "Desembolso se só a compra executar",
-                  brl(risk.exposicao_montagem))
+                  brl(risk.exposicao_montagem) if bought else "não há compra nesta boleta")
     if risk.vencimento is None:
         return first + _item("risco.vencimento", "Resultado no vencimento",
                              f"indisponível: {risk.vencimento_indisponivel}", "cautela")
-    worst, worst_class = _extreme(risk.vencimento.pior_resultado, risk.vencimento.perda_ilimitada)
+    worst, worst_class = _extreme(risk.vencimento.pior_resultado,
+                                  "perda ilimitada" if risk.vencimento.perda_ilimitada else None)
     best, best_class = _extreme(risk.vencimento.melhor_resultado,
-                                risk.vencimento.ganho_ilimitado)
+                                "ganho ilimitado" if risk.vencimento.ganho_ilimitado else None)
     even = ", ".join(num(v) for v in risk.vencimento.equilibrios) or "não há"
     return (first
             + _item("risco.vencimento.pior_resultado", "Pior resultado no vencimento",
@@ -217,10 +225,15 @@ def render_ticket(view: TicketView) -> str:
     place, place_note = DESTINATIONS_PT[view.ambiente]
     legs = "; ".join(f"{leg.lado_rotulo} {leg.serie}: {_guard_text(leg.guarda)}"
                      for leg in view.pernas)
+    loose = ", ".join(leg.serie for leg in view.pernas if leg.sem_cobertura_rastreada)
+    check = "" if not loose else _tag(
+        "p", "verificacao", f"Cuidado: venda {UNTRACKED} de {loose}. O QUIMERA não confirma a "
+        "cobertura nem estima a garantia. Quem verifica é você, antes de confirmar.",
+        "verificacao cautela")
     head = "<tr>" + "".join(
         f'<th class="num">{h[1:]}</th>' if h.startswith(">") else f"<th>{h}</th>" for h in (
             "Lado", ">Qtd", "Ticker", "Tipo", "Mod", ">Strike", "Venc.", ">Limite", ">Bid × qtd",
-            ">Ask × qtd", ">Meio", "Data", "Hora", ">Idade", "Fase", "Guarda da perna")) + "</tr>"
+            ">Ask × qtd", ">Meio", "Hora", ">Idade", "Fase", "Guarda da perna")) + "</tr>"
     rows = "".join(_leg_row(i, leg) for i, leg in enumerate(view.pernas))
     title = f"Boleta {view.boleta} · {view.rotulo}"
     return "".join((
@@ -243,7 +256,7 @@ def render_ticket(view: TicketView) -> str:
         _tag("p", "avanco", status, status_class),
         "<p>Mercado para esta boleta: ",
         _tag("span", "mercado", _guard_text(view.mercado), _guard_class(view.mercado)),
-        "</p>", _tag("p", "veredito.pernas", legs, "nota"), "</div>",
+        "</p>", _tag("p", "veredito.pernas", legs, "nota"), check, "</div>",
         '<div class="painel"><div><h2>Preço da estrutura, por unidade</h2>',
         _unit_panel(view.preco_unidade, view.preco_unidade_indisponivel),
         "</div><div><h2>Resultado no vencimento, aos preços-limite</h2>",

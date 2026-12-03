@@ -191,7 +191,7 @@
     },
     "LegView": {
       "additionalProperties": false,
-      "description": "Perna assinada, identidade da série na foto, cotação e guarda próprias.",
+      "description": "Perna assinada, declaração de venda, identidade da série, cotação e guarda próprias.",
       "properties": {
         "ativo": {
           "title": "Ativo",
@@ -245,6 +245,10 @@
           "title": "Quantidade",
           "type": "integer"
         },
+        "sem_cobertura_rastreada": {
+          "title": "Sem Cobertura Rastreada",
+          "type": "boolean"
+        },
         "serie": {
           "title": "Serie",
           "type": "string"
@@ -272,6 +276,7 @@
         "serie",
         "lado",
         "lado_rotulo",
+        "sem_cobertura_rastreada",
         "quantidade",
         "lote",
         "preco_limite",
@@ -506,7 +511,7 @@
       "$ref": "#/$defs/TicketState"
     },
     "formato": {
-      "const": 2,
+      "const": 3,
       "title": "Formato",
       "type": "integer"
     },
