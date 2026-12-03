@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 (visão e tela) com cartão liberado ao implementador; depois DL4-PR03E2.
+**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 (B-1 e L-5) liberado ao implementador; depois, DL4-PR04 (falta a L2 de Francisco); depois DL4-PR03E2.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -217,6 +217,22 @@ de decisão antes de dado real (M4).
   reforço de teste. Esperado: 737 na boleta; 11.761 aprovados, 16 pulados; vermelho 14 e
   723; 15 arquivos das sessões idênticos; 42 mutantes novos; tabela de 1.422 para 1.197 px.
   Não muda o motor. Depois dele, DL4-PR04 (antes, Francisco responde a L2).
+- **PR #210 integrado em `073899a` (03/12/2026), GO do revisor** na cabeça `9c59ccd`. O
+  DL4-PR03E está entregue: venda declarada no motor, na visão (formato 3) e na tela.
+- **Adendo 1 ao E2 (liberado ao implementador, pré-autorizado):**
+  `claude/derivativos/cards/DL4-PR03E2_ADENDO_1.md`. Anexos no Mac, em
+  `~/projetos/OPENCLAW/reports/fase04/DL4-PR03E2/planejador/adendo1/`, com SHA conferido
+  no local (patch `4906d6017eb9…`, `verifica.sh` `51bbae02b0e7…`). B-1: o aviso de
+  verificação passa a ser decidido pelas marcas das pernas, não pelo texto das séries (uma
+  linha em `screen.py`). L-5: reforço do S18. Esperado: 737 e 11.761/16 (iguais à base);
+  vermelho 1 e 736; as quatro telas com os mesmos bytes; 7 mutantes novos.
+- **Decisões do planejador sobre as notas do revisor (vetáveis):** N-8 (rótulos da curva no
+  strangle) não se corrige agora; a regra do T3 é refeita quando entrar na tela estrutura
+  além da trava. N-7: largura com boletas grandes aceita como está. N-9: validador de perna
+  declarada na visão entra junto com o da curva.
+- **Regra de redação:** critério que depende do ambiente (navegador, fonte, serviços) é
+  escrito como propriedade, com o ambiente de referência dito; número exato só para o que
+  o código determina sozinho.
 - **Critério de integração, daqui em diante:** as falhas da base, medidas no mesmo
   ambiente e comparadas pelos IDs; sem número fixo.
 - **Nota N-4 (nova, do planejador):** foto com vendida de duas proteções (borboleta) fica
