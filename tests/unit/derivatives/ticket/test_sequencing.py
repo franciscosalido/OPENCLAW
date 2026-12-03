@@ -1541,6 +1541,8 @@ def test_sc4_declared_sale_must_have_no_tracked_cover() -> None:
         plan_legs(long_end, Position(account="sim", holdings=three, pairs=(("A", "B"), ("A", "C"))))
     with pytest.raises(SequenceRefusal, match=refusal):
         plan_legs(long_end, position(holding("A"), holding("B", 10)))
+    with pytest.raises(SequenceRefusal, match=refusal):
+        plan_legs(declared(SELL), position(holding("A", 10), holding("B")))
     four_rows = (*three, holding("D"))
     two = Position(account="sim", holdings=four_rows, pairs=(("A", "B"), ("C", "D")))
     cover = leg("D", Side.SELL, "1", 4)
@@ -1683,3 +1685,18 @@ def test_sc14_book_refuses_a_declared_series_that_another_ticket_tracks() -> Non
     book.admissible(plan_legs(buy_b, bare), ticket="T2")
     with pytest.raises(SequenceRefusal, match=declared_elsewhere):
         book.admissible(plan_legs(buy_b, apart), ticket="T2")
+
+    mixed = plan_legs(declared(leg("B", Side.BUY, "1.50"), sale, series=("A",), net="5",
+                               gross="25"), bare)
+    book = ReservationBook()
+    book.admit(covered, ticket="T1")
+    with pytest.raises(SequenceRefusal, match=declared_cover):
+        book.admissible(mixed, ticket="T2")
+    book = ReservationBook()
+    book.admit(mixed, ticket="T2")
+    book.admissible(mixed, ticket="T2")
+    with pytest.raises(SequenceRefusal, match=declared_elsewhere):
+        book.admissible(covered, ticket="T1")
+    with pytest.raises(SequenceRefusal, match=declared_cover):
+        book.admissible(other, ticket="T3")
+    book.admissible(plan_legs(buy_b, bare), ticket="T3")

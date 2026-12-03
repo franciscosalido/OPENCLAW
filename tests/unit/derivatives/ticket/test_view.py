@@ -69,7 +69,8 @@ def custom(quotes: Sequence[Quote], legs: Sequence[tuple[str, str, int, str]], *
            gross: str, holdings: Sequence[tuple[str, str, int]] | None = None,
            pairs: list[list[str]] | None = None, expiries: dict[str, str] | None = None,
            multiplier: int = 1, open_seq: int = 2,
-           multipliers: dict[str, int] | None = None) -> ReplaySession:
+           multipliers: dict[str, int] | None = None, untracked: Sequence[str] = (),
+           kinds: dict[str, str] | None = None) -> ReplaySession:
     """Monta fita e boleta T1; cotação = (seq, hh:mm:ss, série, bid, qtd, ask, qtd, fase)."""
     events = [{"seq": seq, "ts": f"2026-11-23T{ts}Z", "type": "quote", "symbol": sym,
                "bid": bid, "bid_size": bn, "ask": ask, "ask_size": an, "phase": phase}
@@ -79,7 +80,8 @@ def custom(quotes: Sequence[Quote], legs: Sequence[tuple[str, str, int, str]], *
     rows = holdings or [("A", "10", 0), ("B", "11", 0)]
     position = Position.model_validate_json(json.dumps({
         "account": "sim", "pairs": [["A", "B"]] if pairs is None else pairs,
-        "holdings": [{"symbol": s, "strike": k, "underlying": "ETF", "kind": "CALL",
+        "holdings": [{"symbol": s, "strike": k, "underlying": "ETF",
+                      "kind": (kinds or {}).get(s, "CALL"),
                       "expiry": (expiries or {}).get(s, "2027-01-15"),
                       "multiplier": (multipliers or {}).get(s, multiplier), "balance": b}
                      for s, k, b in rows]}))
@@ -87,7 +89,8 @@ def custom(quotes: Sequence[Quote], legs: Sequence[tuple[str, str, int, str]], *
         "legs": [{"symbol": s, "side": side, "quantity": q, "limit_price": p, "lot_size": 1}
                  for s, side, q, p in legs],
         "net_limit": net, "gross_cap": gross, "send_deadline": "2026-11-23T15:00:00Z",
-        "order_validity": "2026-11-23T21:00:00Z", "quote_snapshot_id": "sintetico"}))
+        "order_validity": "2026-11-23T21:00:00Z", "quote_snapshot_id": "sintetico"}
+        | ({"untracked_sales": list(untracked)} if untracked else {})))
     session = ReplaySession(replay, config=load_ticket_sim_config())
     session.advance_to(open_seq)
     session.open("T1", position, draft, replay.events[min(open_seq, len(events)) - 1].ts)
@@ -422,14 +425,20 @@ def answers(data: dict[str, object]) -> list[str]:
         quote: dict[str, object] | None = leg["cotacao"]  # type: ignore[assignment]
         ages.append(f"{leg['serie']} " + ("sem cotação" if quote is None
                                           else f"{quote['idade_s']} s"))
+    bought = any(leg["lado"] == "BUY" for leg in legs)
+    worst = "" if expiry is None else (
+        "perda ilimitada" if expiry["perda_ilimitada"] else expiry["pior_resultado"])
     return [
         "; ".join(f"{leg['lado_rotulo']} {leg['quantidade']} {leg['serie']} "
-                  f"({leg['tipo']} {leg['strike']}) a {leg['preco_limite']}" for leg in legs),
+                  f"({leg['tipo']} {leg['strike']}) a {leg['preco_limite']}"
+                  + (", sem cobertura rastreada" if leg["sem_cobertura_rastreada"] else "")
+                  for leg in legs),
         f"{verb[cost['natureza']]} {cost['liquido_assinado'].lstrip('-')}; "
         f"bruto até {cost['bruto_teto']}",
-        f"desembolso se só a compra executar {risk['exposicao_montagem']}; " + (
+        (f"desembolso se só a compra executar {risk['exposicao_montagem']}; " if bought
+         else "não há compra nesta boleta; ") + (
             f"vencimento indisponível: {risk['vencimento_indisponivel']}" if expiry is None
-            else f"pior resultado no vencimento {expiry['pior_resultado']}"),
+            else f"pior resultado no vencimento {worst}"),
         f"{', '.join(ages)}; foto {data['foto_cotacao']}",
         f"{market['nivel']}: " + (", ".join(reasons) or "sem aviso"),
         {"PODE_CONFIRMAR": "pode confirmar", "BLOQUEADA": f"não avança: {advance['motivo']}",
@@ -483,8 +492,8 @@ def test_v15_json_round_trip_and_published_schema() -> None:
         "limite_idade_s", "pernas", "preco_unidade", "preco_unidade_indisponivel", "custo",
         "risco", "mercado", "avanco"]
     assert (data["formato"], data["aviso"]) == (
-        2, "SIMULADO — dados sintéticos em replay; nenhuma ordem real.")
-    for change in ({"extra": 1}, {"formato": 1}, {"formato": 3}):
+        3, "SIMULADO — dados sintéticos em replay; nenhuma ordem real.")
+    for change in ({"extra": 1}, {"formato": 2}, {"formato": 4}):
         with pytest.raises(ValueError):
             TicketView.model_validate_json(json.dumps(data | change))
     schema = TicketView.model_json_schema(mode="serialization")
@@ -494,7 +503,7 @@ def test_v15_json_round_trip_and_published_schema() -> None:
     generated = (json.dumps(schema, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
     assert SCHEMA.read_bytes() == generated
     assert sha256(generated).hexdigest() == (
-        "0655d7ef91caec03e35c573901854b4a2fe8c26c9232b4e0cf9230991e556e4f")
+        "1096befa14b30fb94e8d0eeaf4482c5ae7f2b889374b6f17d9daf961b0d1c4ed")
 
 
 def test_v16_view_is_independent_of_the_callers_decimal_context() -> None:
@@ -511,20 +520,20 @@ def test_v16_view_is_independent_of_the_callers_decimal_context() -> None:
             assert ticket_view(session, "T1", now).model_dump_json().encode() == expected
 
 
-def test_w1_format_two_is_an_integer_and_nothing_else() -> None:
-    """O formato só aceita o inteiro 2, em Python e em JSON."""
+def test_w1_format_three_is_an_integer_and_nothing_else() -> None:
+    """O formato só aceita o inteiro 3, em Python e em JSON."""
     view = ticket_view(official("calmo", 1), "T1", at("14:00:02"))
-    assert view.formato == 2 and type(view.formato) is int
+    assert view.formato == 3 and type(view.formato) is int
     data = view.model_dump()
-    for bad in (True, 2.0, "2", 1, 3, None, D(2)):
+    for bad in (True, 3.0, "3", 2, 4, None, D(3)):
         with pytest.raises(ValueError):
             TicketView.model_validate(data | {"formato": bad})
     text = view.model_dump_json()
-    assert text.startswith('{"formato":2,')
-    for bad_json in ("true", "2.0", '"2"', "1", "3", "null", "2e0"):
+    assert text.startswith('{"formato":3,')
+    for bad_json in ("true", "3.0", '"3"', "2", "4", "null", "3e0"):
         with pytest.raises(ValueError):
             TicketView.model_validate_json(
-                text.replace('"formato":2,', f'"formato":{bad_json},', 1))
+                text.replace('"formato":3,', f'"formato":{bad_json},', 1))
 
 
 def test_w2_environment_and_age_limit_come_from_the_engine() -> None:
@@ -724,3 +733,31 @@ def test_w9_breakeven_on_the_half_cent_rounds_to_even(paid: str, expected: str) 
                      holdings=[("A", "10", 0), ("B", "12", 0)])
     data = json.loads(ticket_view(session, "T1", at("14:00:01")).model_dump_json())
     assert data["risco"]["vencimento"]["equilibrios"] == [expected]
+
+
+def test_w10_declared_sale_is_marked_leg_by_leg_and_shows_its_expiry_risk() -> None:
+    """A visão marca cada venda declarada; call vendida perde sem teto, put perde até o strike."""
+    quotes = [*CALM, (3, "14:00:02", "C", "0.45", 50, "0.55", 50, "CONTINUOUS")]
+    rows = [("A", "10", 0), ("B", "11", 0), ("C", "12", 0)]
+    mixed = custom(quotes, [*CREDIT, ("C", "SELL", 10, "0.50")], net="-10.00", gross="30.00",
+                   holdings=rows, untracked=["C"], open_seq=3)
+    view = ticket_view(mixed, "T1", at("14:00:02"))
+    assert [(leg.serie, leg.sem_cobertura_rastreada) for leg in view.pernas] == [
+        ("A", False), ("B", False), ("C", True)]
+    plain = ticket_view(custom(CALM, CREDIT, net="-5.00", gross="25.00"), "T1", at("14:00:01"))
+    assert [leg.sem_cobertura_rastreada for leg in plain.pernas] == [False, False]
+    data = json.loads(view.model_dump_json())
+    assert list(data["pernas"][2])[:5] == ["serie", "lado", "lado_rotulo",
+                                           "sem_cobertura_rastreada", "quantidade"]
+    del data["pernas"][2]["sem_cobertura_rastreada"]
+    with pytest.raises(ValueError):
+        TicketView.model_validate_json(json.dumps(data))
+    for kind, worst, unlimited in (("CALL", None, True), ("PUT", D("-90.50"), False)):
+        alone = custom(CALM[:1], [("A", "SELL", 10, "0.95")], net="-9.50", gross="9.50",
+                       pairs=[], kinds={"A": kind}, untracked=["A"], open_seq=1)
+        seen = ticket_view(alone, "T1", at("14:00:00"))
+        assert [leg.sem_cobertura_rastreada for leg in seen.pernas] == [True]
+        risk = seen.risco
+        assert risk.vencimento is not None and risk.exposicao_montagem == 0
+        assert (risk.vencimento.pior_resultado, risk.vencimento.perda_ilimitada,
+                risk.vencimento.melhor_resultado) == (worst, unlimited, D("9.50"))

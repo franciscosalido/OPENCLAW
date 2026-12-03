@@ -105,29 +105,40 @@ SCREENS = {
         "Bloqueado: spread aberto, pouca profundidade, leilão",
         "Não avança: spread aberto, pouca profundidade, leilão",
     ],
+    "bova_descoberta": [
+        "Venda 100 BOVAA1600 Call BOVA11 160,00 a 0,95, sem cobertura rastreada",
+        "Recebe no mínimo R$ 95,00; teto bruto R$ 95,00",
+        "desembolso não há compra nesta boleta; pior resultado perda ilimitada",
+        "1,0 s; foto bova-descoberta-2",
+        "Sem aviso",
+        "Pode confirmar",
+    ],
 }
 
 
 def six(text: dict[str, str]) -> list[str]:
     """As seis respostas da prova de uso, lidas só do texto visível da tela."""
+    rows = range(sum(1 for key in text if key.endswith(".lado")))
     legs = "; ".join(
         " ".join(text[f"pernas.{i}.{k}"] for k in ("lado", "quantidade", "serie", "tipo",
                                                      "strike"))
-        + " a " + text[f"pernas.{i}.preco_limite"] for i in (0, 1))
+        + " a " + text[f"pernas.{i}.preco_limite"]
+        + "".join(f", {text[key]}" for key in (f"pernas.{i}.sem_cobertura_rastreada",)
+                  if key in text) for i in rows)
     return [
         legs,
         f"{text['custo.liquido_assinado']}; teto bruto {text['custo.bruto_teto']}",
         f"desembolso {text['risco.exposicao_montagem']}; "
         f"pior resultado {text['risco.vencimento.pior_resultado']}",
-        f"{text['pernas.0.cotacao.idade_s']} e {text['pernas.1.cotacao.idade_s']}; "
-        f"foto {text['foto_cotacao']}",
+        " e ".join(text[f"pernas.{i}.cotacao.idade_s"] for i in rows)
+        + f"; foto {text['foto_cotacao']}",
         text["mercado"],
         text["avanco"],
     ]
 
 
-def test_s1_eighteen_answers_are_on_the_screen() -> None:
-    """Nas três fotos do gabarito, o texto visível responde as seis perguntas."""
+def test_s1_twenty_four_answers_are_on_the_screen() -> None:
+    """Nas quatro fotos do gabarito, o texto visível responde as seis perguntas."""
     key = json.loads(GABARITO.read_bytes())
     assert [foto["sessao"] for foto in key["fotos"]] == list(SCREENS)
     for foto in key["fotos"]:
@@ -150,16 +161,19 @@ def test_s2_every_field_is_the_view_field() -> None:
                     "ambiente", "veredito.pernas", "limite_idade_s", "preco_unidade.meio",
                     "preco_unidade.limite", "preco_unidade.natural",
                     "preco_unidade.acima_do_meio", "risco.vencimento.equilibrios"}
+        loose = [leg.serie for leg in view.pernas if leg.sem_cobertura_rastreada]
+        expected |= {"verificacao"} if loose else set()
         for i, leg in enumerate(view.pernas):
             expected |= {f"pernas.{i}.{k}" for k in (
                 "lado", "quantidade", "serie", "tipo", "strike", "vencimento", "preco_limite",
                 "cotacao.compra", "cotacao.venda", "cotacao.fase", "cotacao.idade_s", "guarda",
-                "modalidade", "cotacao.meio", "cotacao.data", "cotacao.hora")}
+                "modalidade", "cotacao.meio", "cotacao.hora")}
+            if leg.sem_cobertura_rastreada:
+                expected.add(f"pernas.{i}.sem_cobertura_rastreada")
+                assert text[f"pernas.{i}.sem_cobertura_rastreada"] == "sem cobertura rastreada"
             assert leg.cotacao is not None and leg.cotacao.meio is not None
             assert from_brl(text[f"pernas.{i}.cotacao.meio"]) == leg.cotacao.meio
-            assert (text[f"pernas.{i}.cotacao.data"], text[f"pernas.{i}.cotacao.hora"]) == (
-                leg.cotacao.instante.strftime("%d/%m/%Y"),
-                leg.cotacao.instante.strftime("%H:%M:%S"))
+            assert text[f"pernas.{i}.cotacao.hora"] == leg.cotacao.instante.strftime("%H:%M:%S")
             assert leg.cotacao is not None and leg.cotacao.compra is not None
             assert leg.cotacao.venda is not None
             assert (text[f"pernas.{i}.lado"], text[f"pernas.{i}.serie"]) == (
@@ -180,10 +194,19 @@ def test_s2_every_field_is_the_view_field() -> None:
         assert (text["rotulo"], text["versao"], text["resumo"]) == (
             view.rotulo, str(view.versao), view.resumo[:12])
         assert from_brl(text["custo.bruto_teto"]) == view.custo.bruto_teto
-        assert from_brl(text["risco.exposicao_montagem"]) == view.risco.exposicao_montagem
         assert view.risco.vencimento is not None
-        assert from_brl(text["risco.vencimento.pior_resultado"]) == (
-            view.risco.vencimento.pior_resultado)
+        if loose:
+            assert all(leg.lado == "SELL" for leg in view.pernas)
+            assert text["risco.exposicao_montagem"] == "não há compra nesta boleta"
+            assert view.risco.exposicao_montagem == 0
+            assert view.risco.vencimento.pior_resultado is None
+            assert view.risco.vencimento.perda_ilimitada
+            assert text["risco.vencimento.pior_resultado"] == "perda ilimitada"
+            assert all(serie in text["verificacao"] for serie in loose)
+        else:
+            assert from_brl(text["risco.exposicao_montagem"]) == view.risco.exposicao_montagem
+            assert from_brl(text["risco.vencimento.pior_resultado"]) == (
+                view.risco.vencimento.pior_resultado)
         assert from_brl(text["risco.vencimento.melhor_resultado"]) == (
             view.risco.vencimento.melhor_resultado)
         amount = from_brl(text["custo.liquido_assinado"].split(" ", 3)[3])
@@ -256,7 +279,10 @@ def test_s4_absence_unavailable_and_unlimited_are_said_in_words() -> None:
     page = read(render_ticket(ticket_view(
         single, "T1", datetime.fromisoformat("2026-11-23T14:00:01+00:00"))))
     assert (page.text["risco.vencimento.pior_resultado"],
-            page.text["risco.vencimento.melhor_resultado"]) == ("-R$ 10,00", "ilimitado")
+            page.text["risco.vencimento.melhor_resultado"]) == ("-R$ 10,00", "ganho ilimitado")
+    assert page.classes["risco.vencimento.melhor_resultado"] == set()
+    assert 'data-campo="pernas.1.cotacao" class="alerta" colspan="6"' in render_ticket(
+        ticket_view(missing, "T1", datetime.fromisoformat("2026-11-23T14:00:00+00:00")))
 
 
 def test_s5_highlight_for_alerts_red_only_for_negative_numbers() -> None:
@@ -461,22 +487,31 @@ def test_s12_destination_verdict_and_the_photo_beside_the_ages(
         assert raw.index("<caption>") < raw.index('data-campo="pernas.0.cotacao.idade_s"')
     # Um destino sentinela distingue a leitura da visão do único destino real do D0.
     view = view_at("bova_calmo", 1, 2, "2026-11-25T14:00:02+00:00")
-    monkeypatch.setitem(DESTINATIONS_PT, "TESTE", ("Destino de teste", "Nota de teste"))
+    monkeypatch.setitem(DESTINATIONS_PT, "TESTE", ("Destino de teste", "Nota <de> teste"))
     raw = render_ticket(view.model_copy(update={"ambiente": "TESTE"}))
     assert read(raw).text["ambiente"] == "Destino de teste"
-    assert "Nota de teste" in raw
+    assert "Nota &lt;de&gt; teste" in raw and "<de>" not in raw
     order = re.findall(r'data-campo="pernas\.0\.([^"]*)"', bova_page(*BOVA[0]))
     assert order == ["lado", "quantidade", "serie", "tipo", "modalidade", "strike", "vencimento",
                      "preco_limite", "cotacao.compra", "cotacao.venda", "cotacao.meio",
-                     "cotacao.data", "cotacao.hora", "cotacao.idade_s", "cotacao.fase", "guarda"]
+                     "cotacao.hora", "cotacao.idade_s", "cotacao.fase", "guarda"]
     head = re.findall(r"<th[^>]*>([^<]*)</th>", bova_page(*BOVA[0]))
     assert head == ["Lado", "Qtd", "Ticker", "Tipo", "Mod", "Strike", "Venc.", "Limite",
-                    "Bid × qtd", "Ask × qtd", "Meio", "Data", "Hora", "Idade", "Fase",
+                    "Bid × qtd", "Ask × qtd", "Meio", "Hora", "Idade", "Fase",
                     "Guarda da perna"]
+    missing = custom(CALM[:1], CREDIT, net="-5.00", gross="25.00", open_seq=1)
+    pages = [bova_page(*shot) for shot in BOVA] + [render_ticket(ticket_view(
+        missing, "T1", datetime.fromisoformat("2026-11-23T14:00:00+00:00")))]
+    for raw in pages:
+        table = raw[raw.index("<table>"):raw.index("</table>")]
+        widths = [sum(int(span or 1) for span in re.findall(r'<td[^>]*?(?:colspan="(\d+)")?>', row))
+                  for row in table.split("<tr>")[2:]]
+        assert widths and set(widths) == {len(head)}
+    assert "25/11/2026 14:00:02 UTC" in bova_page(*BOVA[0])
 
 
-def test_s13_age_is_marked_only_by_the_guard_and_with_its_level() -> None:
-    """A idade só ganha marca com «cotação antiga» na guarda da perna, no nível da guarda."""
+def test_s13_age_is_marked_only_by_the_guard_and_always_as_caution() -> None:
+    """A idade só ganha marca com «cotação antiga» na guarda; a marca é sempre de cautela."""
     stale = read(bova_page(*BOVA[1]))
     assert stale.classes["pernas.0.cotacao.idade_s"] == {"num", "cautela"}
     assert stale.classes["pernas.0.guarda"] == {"quebra", "cautela"}
@@ -487,7 +522,8 @@ def test_s13_age_is_marked_only_by_the_guard_and_with_its_level() -> None:
     data = json.loads(view_at("bova_vencida", 1, 3, "2026-11-25T14:00:20+00:00").model_dump_json())
     data["pernas"][0]["guarda"]["nivel"] = "BLOCKED"
     barred = read(render_ticket(TicketView.model_validate_json(json.dumps(data))))
-    assert barred.classes["pernas.0.cotacao.idade_s"] == {"num", "alerta"}
+    assert barred.classes["pernas.0.cotacao.idade_s"] == {"num", "cautela"}
+    assert barred.classes["pernas.0.guarda"] == {"quebra", "alerta"}
     data["pernas"][0]["guarda"] = {"nivel": "OK", "motivos": []}
     data["limite_idade_s"] = 0.5
     quiet = read(render_ticket(TicketView.model_validate_json(json.dumps(data))))
@@ -576,6 +612,24 @@ def test_s16_curve_is_drawn_from_the_view_points() -> None:
         assert shapes(chart, "eq") == [f"{even} {even}"]
         assert re.findall(r">([^<]+)</text>", chart) == labels
         assert chart.count('class="v neg"') == 1
+        assert re.findall(r'<text x="([^"]*)" y="[^"]*" class="v neg" text-anchor="(\w+)"',
+                          chart) == [("214.0", "end") if name == "bova_adverso"
+                                     else ("220.0", "middle")]
+        assert chart.count('text-anchor="middle"') == (5 if name != "bova_adverso" else 4)
+    data = json.loads(view_at("bova_adverso", 1, 2, "2026-11-25T14:00:02+00:00").model_dump_json())
+    for even, anchors in (("156.50", [("220.0", "middle"), ("380.0", "middle")]),
+                          ("156.49", [("214.0", "end"), ("380.0", "middle")]),
+                          ("155.00", [("214.0", "end"), ("380.0", "middle")]),
+                          ("159.00", [("220.0", "middle"), ("386.0", "start")]),
+                          ("158.50", [("220.0", "middle"), ("380.0", "middle")]),
+                          ("158.51", [("220.0", "middle"), ("386.0", "start")]),
+                          ("156.00 154.50", [("226.0", "start"), ("380.0", "middle")]),
+                          ("154.50 156.00", [("226.0", "start"), ("380.0", "middle")]),
+                          ("153.50 156.00", [("214.0", "end"), ("380.0", "middle")])):
+        data["risco"]["vencimento"]["equilibrios"] = even.split()
+        raw = render_ticket(TicketView.model_validate_json(json.dumps(data)))
+        assert re.findall(r'<text x="([^"]*)" y="[^"]*" class="v(?: neg)?" text-anchor="(\w+)">'
+                          r"[^<]*R\$", raw) == anchors, even
     single = custom(CALM, [("A", "BUY", 10, "1.00")], net="10.00", gross="10.00", pairs=[])
     raw = render_ticket(ticket_view(single, "T1", at("14:00:01")))
     assert shapes(raw, "linha") == ["60.0,104.0 300.0,104.0 540.0,24.0"]
@@ -607,3 +661,58 @@ def test_s17_drawings_ignore_the_callers_decimal_context() -> None:
             with localcontext(Context(prec=3)) as context:
                 context.traps[InvalidOperation] = trap
                 assert render_ticket(view) == plain
+
+
+def test_s18_declared_sale_is_said_on_the_leg_and_in_the_verdict() -> None:
+    """Venda declarada: marca na perna, aviso de verificação em texto e risco por extenso."""
+    raw = render_ticket(view_at("bova_descoberta", 1, 2, "2026-11-25T14:00:02+00:00"))
+    page = read(raw)
+    assert page.text["pernas.0.sem_cobertura_rastreada"] == "sem cobertura rastreada"
+    assert page.classes["pernas.0.sem_cobertura_rastreada"] == {"sem", "cautela"}
+    assert page.text["verificacao"] == (
+        "Cuidado: venda sem cobertura rastreada de BOVAA1600. O QUIMERA não confirma a "
+        "cobertura nem estima a garantia. Quem verifica é você, antes de confirmar.")
+    assert page.classes["verificacao"] == {"verificacao", "cautela"}
+    box = raw.index('<div class="veredito">')
+    assert raw.index('data-campo="avanco"') < raw.index('data-campo="verificacao"') < raw.index(
+        "</div>", box)
+    done = read(render_ticket(view_at("bova_descoberta", 2, 3, "2026-11-25T14:00:04+00:00")))
+    assert done.text["avanco"] == "Não se aplica: Concluída"
+    assert done.text["verificacao"] == page.text["verificacao"]
+    assert (page.text["avanco"], page.classes["avanco"]) == ("Pode confirmar", {"avanco"})
+    assert page.text["risco.exposicao_montagem"] == "não há compra nesta boleta"
+    assert (page.text["risco.vencimento.pior_resultado"],
+            page.classes["risco.vencimento.pior_resultado"]) == ("perda ilimitada", {"cautela"})
+    for shot in BOVA:
+        quiet = read(bova_page(*shot))
+        assert "verificacao" not in quiet.text and "sem cobertura" not in bova_page(*shot)
+        assert not any(key.endswith("sem_cobertura_rastreada") for key in quiet.text)
+        assert quiet.text["risco.exposicao_montagem"].startswith("R$ ")
+    put = custom(CALM[:1], [("A", "SELL", 10, "0.95")], net="-9.50", gross="9.50", pairs=[],
+                 kinds={"A": "PUT"}, untracked=["A"], open_seq=1)
+    page = read(render_ticket(ticket_view(put, "T1", at("14:00:00"))))
+    assert (page.text["risco.vencimento.pior_resultado"],
+            page.classes["risco.vencimento.pior_resultado"]) == ("-R$ 90,50", {"neg"})
+    assert page.text["risco.exposicao_montagem"] == "não há compra nesta boleta"
+    quotes = [*CALM, (3, "14:00:02", "C", "0.45", 50, "0.55", 50, "CONTINUOUS"),
+              (4, "14:00:03", "D", "0.25", 50, "0.35", 50, "CONTINUOUS")]
+    rows = [("A", "10", 0), ("B", "11", 0), ("C", "12", 0), ("D", "13", 0)]
+    mixed = custom(quotes, [*CREDIT, ("C", "SELL", 10, "0.50"), ("D", "SELL", 10, "0.30")],
+                   net="-13.00", gross="33.00", holdings=rows, untracked=["D", "C"], open_seq=4)
+    page = read(render_ticket(ticket_view(mixed, "T1", at("14:00:03"))))
+    assert page.text["verificacao"].startswith(
+        "Cuidado: venda sem cobertura rastreada de C, D. O QUIMERA")
+    assert [key for key in page.text if key.endswith("sem_cobertura_rastreada")] == [
+        "pernas.2.sem_cobertura_rastreada", "pernas.3.sem_cobertura_rastreada"]
+    assert page.text["risco.exposicao_montagem"] == "R$ 10,00"
+    assert page.text["risco.vencimento.pior_resultado"] == "perda ilimitada"
+
+
+def test_s19_narrow_screens_stack_the_header_and_the_table_drops_the_date() -> None:
+    """Abaixo de 700 px o destino desce; a tabela não repete a data que a legenda já traz."""
+    raw = bova_page(*BOVA[2])
+    assert "@media(max-width:700px){.topo{flex-direction:column}" in raw
+    assert "th,td{padding-left:.45rem;padding-right:.45rem}" in raw
+    assert ".quebra{white-space:normal;min-width:9rem}" in raw
+    assert "cotacao.data" not in raw and ">Data<" not in raw
+    assert raw.count("25/11/2026") == 3 and raw.count("15/01/2027") == 2
