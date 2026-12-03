@@ -674,8 +674,19 @@ def test_s18_declared_sale_is_said_on_the_leg_and_in_the_verdict() -> None:
         "cobertura nem estima a garantia. Quem verifica é você, antes de confirmar.")
     assert page.classes["verificacao"] == {"verificacao", "cautela"}
     box = raw.index('<div class="veredito">')
-    assert raw.index('data-campo="avanco"') < raw.index('data-campo="verificacao"') < raw.index(
-        "</div>", box)
+    assert raw.index('data-campo="veredito.pernas"') < raw.index(
+        'data-campo="verificacao"') < raw.index("</div>", box)
+    assert raw.index('data-campo="avanco"') < raw.index('data-campo="veredito.pernas"')
+    assert ">Desembolso se só a compra executar</dt>" in raw
+    assert ".sem{display:block;white-space:normal;max-width:6.5rem;" in raw
+    assert ".verificacao{margin:.5rem 0 0;padding:.3rem .5rem;font-weight:600}" in raw
+    nameless = json.loads(view_at("bova_descoberta", 1, 2,
+                                  "2026-11-25T14:00:02+00:00").model_dump_json())
+    nameless["pernas"][0]["serie"] = ""
+    blank = read(render_ticket(TicketView.model_validate_json(json.dumps(nameless))))
+    assert blank.text["pernas.0.sem_cobertura_rastreada"] == "sem cobertura rastreada"
+    assert blank.text.get("verificacao", "").startswith(
+        "Cuidado: venda sem cobertura rastreada de . O QUIMERA")
     done = read(render_ticket(view_at("bova_descoberta", 2, 3, "2026-11-25T14:00:04+00:00")))
     assert done.text["avanco"] == "Não se aplica: Concluída"
     assert done.text["verificacao"] == page.text["verificacao"]
@@ -697,11 +708,12 @@ def test_s18_declared_sale_is_said_on_the_leg_and_in_the_verdict() -> None:
     quotes = [*CALM, (3, "14:00:02", "C", "0.45", 50, "0.55", 50, "CONTINUOUS"),
               (4, "14:00:03", "D", "0.25", 50, "0.35", 50, "CONTINUOUS")]
     rows = [("A", "10", 0), ("B", "11", 0), ("C", "12", 0), ("D", "13", 0)]
-    mixed = custom(quotes, [*CREDIT, ("C", "SELL", 10, "0.50"), ("D", "SELL", 10, "0.30")],
-                   net="-13.00", gross="33.00", holdings=rows, untracked=["D", "C"], open_seq=4)
+    mixed = custom(quotes, [*CREDIT, ("D", "SELL", 10, "0.30"), ("C", "SELL", 10, "0.50")],
+                   net="-13.00", gross="33.00", holdings=rows, untracked=["C", "D"], open_seq=4)
     page = read(render_ticket(ticket_view(mixed, "T1", at("14:00:03"))))
+    assert [page.text[f"pernas.{i}.serie"] for i in (2, 3)] == ["D", "C"]
     assert page.text["verificacao"].startswith(
-        "Cuidado: venda sem cobertura rastreada de C, D. O QUIMERA")
+        "Cuidado: venda sem cobertura rastreada de D, C. O QUIMERA")
     assert [key for key in page.text if key.endswith("sem_cobertura_rastreada")] == [
         "pernas.2.sem_cobertura_rastreada", "pernas.3.sem_cobertura_rastreada"]
     assert page.text["risco.exposicao_montagem"] == "R$ 10,00"
