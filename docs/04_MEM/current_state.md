@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 (B-1 e L-5) liberado ao implementador; depois, DL4-PR04 (falta a L2 de Francisco); depois DL4-PR03E2.
+**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; DL4-PR04 aguarda a L2 de Francisco; depois DL4-PR03E2.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -226,6 +226,10 @@ de decisão antes de dado real (M4).
   verificação passa a ser decidido pelas marcas das pernas, não pelo texto das séries (uma
   linha em `screen.py`). L-5: reforço do S18. Esperado: 737 e 11.761/16 (iguais à base);
   vermelho 1 e 736; as quatro telas com os mesmos bytes; 7 mutantes novos.
+- **PR #211 integrado em `1a848ca` (03/12/2026), GO do revisor** na cabeça `d86ab20`.
+  **O DL4-PR03E está fechado.** Próximo: DL4-PR04, que só espera a L2 de Francisco
+  (confirmação por terminal ou por página). Recomendação do planejador: terminal.
+  Confirmar pelo celular está fora da Fase 4 (não-objetivo da blueprint).
 - **Decisões do planejador sobre as notas do revisor (vetáveis):** N-8 (rótulos da curva no
   strangle) não se corrige agora; a regra do T3 é refeita quando entrar na tela estrutura
   além da trava. N-7: largura com boletas grandes aceita como está. N-9: validador de perna
