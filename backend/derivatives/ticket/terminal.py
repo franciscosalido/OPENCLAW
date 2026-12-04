@@ -23,7 +23,7 @@ HELP = ("Comandos: confirmar <versão> <resumo> | alterar <série> preco <valor>
         "alterar <série> quantidade <n> | alterar limite <valor> | avancar | sair")
 _REFUSALS = (EngineRefusal, DecisionRefusal, SequenceRefusal, DeadlineRefusal)
 _LEG_FIELDS = {"preco": EditableField.LIMIT_PRICE, "quantidade": EditableField.QUANTITY}
-_WHOLE = re.compile(r"[0-9]+")
+_WHOLE = re.compile(r"[0-9]{1,9}")
 _MONEY = re.compile(r"-?[0-9]+(?:[.,][0-9]+)?")
 
 
@@ -74,7 +74,7 @@ class Terminal:
     def _confirm(self, number: str, token: str) -> None:
         versions = {preview.version: preview for preview in self._versions()}
         current = versions[max(versions)]
-        chosen = versions.get(int(number)) if number.isascii() and number.isdigit() else None
+        chosen = versions.get(int(number)) if _WHOLE.fullmatch(number) else None
         if chosen is None:
             self._say("Versão desconhecida nesta boleta. Nada foi enviado ao motor.")
             return
