@@ -2,6 +2,8 @@
 import ast
 from pathlib import Path
 
+import pytest
+
 from backend.derivatives.oplab import routes
 from backend.derivatives.ticket.models import Environment
 from tests.architecture.derivatives_imports import local_targets
@@ -151,9 +153,13 @@ def test_engine_only_accesses_its_own_private_attributes() -> None:
             assert isinstance(node.value, ast.Name) and node.value.id == "self", ast.unparse(node)
 
 
-def test_ticket_replay_script_imports_and_clock() -> None:
-    """O humano simulado usa apenas o domínio da boleta e o horário da fita."""
-    path = ROOT / "scripts/derivatives_ticket_replay.py"
+HUMAN_SCRIPTS = ("scripts/derivatives_ticket_replay.py", "scripts/derivatives_ticket_terminal.py")
+
+
+@pytest.mark.parametrize("script", HUMAN_SCRIPTS)
+def test_ticket_replay_script_imports_and_clock(script: str) -> None:
+    """O humano, roteirizado ou ao teclado, usa só o domínio da boleta e o horário da fita."""
+    path = ROOT / script
     tree = ast.parse(path.read_text())
     imports = _imports(path)
     for name in imports:
@@ -187,9 +193,9 @@ def _resolved(node: ast.AST, bindings: dict[str, str]) -> str:
 
 
 def test_script_gate_authority_is_exclusive() -> None:
-    """Somente o roteiro pode importar o emissor de decisões no diretório scripts."""
+    """Só o roteiro e o terminal importam o emissor de decisões no diretório scripts."""
     for path in (ROOT / "scripts").rglob("*.py"):
-        if path == ROOT / "scripts/derivatives_ticket_replay.py":
+        if path in {ROOT / script for script in HUMAN_SCRIPTS}:
             continue
         names = _imports(path)
         assert TICKET + ".gate.issue" not in names and TICKET + ".gate.*" not in names, path
@@ -198,3 +204,40 @@ def test_script_gate_authority_is_exclusive() -> None:
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and node.attr == "issue":
                 assert _resolved(node, bindings) != TICKET + ".gate.issue", path
+
+
+def test_terminal_script_only_issues_execute_decisions() -> None:
+    """O que é digitado no terminal só vira decisão num ponto, e só para confirmar a execução.
+
+    Antes de abrir, o processo reproduz os passos pedidos do roteiro com o emissor do
+    roteiro (`_play`); essas decisões são do roteiro, não do teclado.
+    """
+    source = (ROOT / HUMAN_SCRIPTS[1]).read_text()
+    tree = ast.parse(source)
+    bindings = _script_bindings(tree)
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+             and _resolved(node.func, bindings) == TICKET + ".gate.issue"]
+    assert [ast.unparse(call.args[0]) for call in calls] == ["Action.EXECUTE"]
+    assert not any(isinstance(node, ast.Attribute) and node.attr in (
+        "ARM", "DISARM", "DISCARD", "RESUME", "CANCEL_ORDER") for node in ast.walk(tree))
+    names = [node.id for node in ast.walk(tree) if isinstance(node, ast.Name)]
+    assert names.count("issue") == 1 and isinstance(calls[0].func, ast.Name)
+    assert "getattr" not in names and "gate" not in names and "__import__" not in names
+    uses = [node for node in ast.walk(tree) if isinstance(node, ast.Name) and node.id == "Action"]
+    parents = {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    assert len(uses) == 1 and isinstance(parents[id(uses[0])], ast.Attribute)
+    assert not any(isinstance(node, ast.Name) and node.id == "Action"
+                   and isinstance(node.ctx, ast.Store) for node in ast.walk(tree))
+    defined = [node.name for node in ast.walk(tree)
+               if isinstance(node, (ast.ClassDef, ast.FunctionDef))]
+    imported = [alias.asname or alias.name for node in ast.walk(tree)
+                if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names]
+    assert "Action" not in defined and "issue" not in defined
+    assert imported.count("Action") == 1 and imported.count("issue") == 1
+    assert "_act" not in imported and "_act" not in source
+    module = ast.parse((ROOT / "backend/derivatives/ticket/terminal.py").read_text())
+    assert not any(isinstance(node, ast.Attribute) and node.attr in (
+        "arm", "disarm", "discard", "resume", "cancel", "pause", "reconcile", "open",
+        "external") for node in ast.walk(module))
+    assert not any(isinstance(node, ast.Name) and node.id in ("getattr", "__import__")
+                   for node in ast.walk(module))

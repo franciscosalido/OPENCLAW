@@ -1,0 +1,482 @@
+"""Terminal da boleta: confirmação de uma versão exata, digitada pelo humano."""
+import builtins
+import json
+import os
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+from loguru import logger
+
+import scripts.derivatives_ticket_terminal as opener
+from backend.derivatives.ticket.engine import EngineRefusal, TicketEngine
+from backend.derivatives.ticket.gate import Action, DecisionRefusal, HumanDecision, issue
+from backend.derivatives.ticket.guards import DeadlineRefusal
+from backend.derivatives.ticket.models import FieldRef, Preview
+from backend.derivatives.ticket.replay import load_replay
+from backend.derivatives.ticket.screen import render_ticket
+from backend.derivatives.ticket.sequencing import SequenceRefusal
+from backend.derivatives.ticket.session import ReplaySession, SessionRefusal
+from backend.derivatives.ticket.state import Event, InvalidTransition
+from backend.derivatives.ticket.terminal import HELP, Terminal
+from backend.derivatives.ticket.trigger import TriggerRefusal
+from backend.derivatives.ticket.venue import VenueRefusal
+from backend.derivatives.ticket.view import TicketView, ticket_view
+from scripts.derivatives_ticket_terminal import main
+from tests.unit.derivatives.ticket.test_session import FIXTURES
+from tests.unit.derivatives.ticket.test_view import official
+
+V1, V2 = "2b5d64648cc3", "c35035e41650"
+HEAD = "T1 · {} · versão {} · resumo {} · 25/11/2026 14:00:{} UTC · {}"
+OPEN = HEAD.format("Proposta", 1, V1, "02", "Pode confirmar")
+EDITED = "Alteração aceita: versão nova; a confirmação anterior não vale."
+UNSENT = "Nada foi enviado ao motor."
+
+
+class Desk:
+    """Terminal da T1 sobre uma sessão oficial, com o que foi dito, desenhado e decidido."""
+
+    def __init__(self, name: str = "bova_calmo", upto: int = 2, clock: str = "14:00:02") -> None:
+        self.session: ReplaySession = official(name, 1)
+        self.session.advance_to(upto)
+        self.said: list[str] = []
+        self.drawn: list[TicketView] = []
+        self.decided: list[tuple[int, int]] = []
+        now = datetime.fromisoformat(f"2026-11-25T{clock}+00:00")
+        tape = load_replay(FIXTURES / f"{name}.replay.json").events
+        self.terminal = Terminal(self.session, "T1", now, decide=self.decide, seq=upto,
+                                 tape=tape, say=self.said.append, draw=self.drawn.append)
+
+    def decide(self, preview: Preview, at: datetime, n: int) -> HumanDecision:
+        self.decided.append((preview.version, n))
+        return issue(Action.EXECUTE, ticket="T1", nonce=f"terminal-{n}", issued_at=at,
+                     expires_at=at + timedelta(seconds=60), preview=preview)
+
+    def type(self, *lines: str) -> list[str]:
+        """Roda os comandos e devolve só o que foi dito depois do estado inicial."""
+        self.said.clear()
+        self.terminal.run(iter(()))
+        opening = list(self.said)
+        self.said.clear()
+        self.drawn.clear()
+        self.terminal.run(iter(lines))
+        assert self.said[:len(opening)] == opening and opening[0] == HELP
+        return self.said[len(opening):]
+
+
+def play(tmp_path: Path, name: str, upto: int, clock: str, *lines: str, steps: int = 1,
+         ticket: str = "T1", day: str = "2026-11-25", script: Path | None = None,
+         ) -> tuple[int, list[str], Path]:
+    said: list[str] = []
+    tela = tmp_path / f"{name}.html"
+    code = main(["--replay", str(FIXTURES / f"{name}.replay.json"),
+                 "--roteiro", str(script or FIXTURES / f"{name}.roteiro.json"),
+                 "--passos", str(steps), "--avanca-ate", str(upto), "--boleta", ticket,
+                 "--instante", f"{day}T{clock}Z", "--tela", str(tela)],
+                lines=iter(lines), say=said.append)
+    return code, said, tela
+
+
+def test_tm1_old_confirmation_is_refused_and_the_exact_version_goes_through(
+    tmp_path: Path,
+) -> None:
+    """Roteiro da prova de uso: altera, tenta a confirmação antiga duas vezes, confirma a atual."""
+    code, said, tela = play(
+        tmp_path, "bova_calmo", 2, "14:00:02",
+        "alterar BOVAA1500 preço 4,15", f"confirmar 1 {V1}", "alterar bovaa1500 preco 4.20",
+        f"confirmar 1 {V1}", f"confirmar 3 {V1.upper()}", "avançar", "avancar", "avancar",
+        "sair", f"confirmar 3 {V1}")
+    busy, done = "Não se aplica: Em execução", "Não se aplica: Concluída"
+    assert code == 0 and said == [
+        HELP,
+        OPEN,
+        EDITED,
+        HEAD.format("Proposta", 2, V2, "02", "Pode confirmar"),
+        "Recusada pelo motor: resumo divergente.",
+        f"Você confirmou a versão 1; a boleta está na versão 2 (resumo {V2}).",
+        HEAD.format("Proposta", 2, V2, "02", "Pode confirmar"),
+        EDITED,
+        HEAD.format("Proposta", 3, V1, "02", "Pode confirmar"),
+        "Recusada pelo motor: versão divergente.",
+        f"Você confirmou a versão 1; a boleta está na versão 3 (resumo {V1}).",
+        HEAD.format("Proposta", 3, V1, "02", "Pode confirmar"),
+        f"Confirmada a versão 3 (resumo {V1}).",
+        HEAD.format("Em execução", 3, V1, "02", busy),
+        "Fita no evento 3.",
+        HEAD.format("Em execução", 3, V1, "04", busy),
+        "Fita no evento 4.",
+        HEAD.format("Concluída", 3, V1, "05", done),
+        "A fita acabou.",
+        HEAD.format("Concluída", 3, V1, "05", done),
+    ]
+    page = tela.read_text(encoding="utf-8")
+    assert 'data-campo="avanco" class="avanco">Não se aplica: Concluída<' in page
+    assert list(tmp_path.iterdir()) == [tela]
+
+
+def test_tm2_nothing_is_sent_until_the_engine_accepts_the_typed_version() -> None:
+    """Recusa da ferramenta não emite decisão; recusa do motor não envia ordem; aceite envia."""
+    desk = Desk()
+    engine = desk.session.engine("T1")
+    full = engine.preview.digest if engine.preview else ""
+    assert desk.type("confirmar 0 " + V1, "confirmar 2 " + V1, "confirmar x " + V1,
+                     "confirmar ١ " + V1, "confirmar -1 " + V1, "confirmar ① " + V1,
+                     "confirmar ¹ " + V1, "confirmar １ " + V1) == [
+        f"Versão desconhecida nesta boleta. {UNSENT}", OPEN] * 8
+    wrong = f"O resumo digitado não é o da versão 1: confira os 12 caracteres da tela. {UNSENT}"
+    assert desk.type(f"confirmar 1 {V1[:11]}", f"confirmar 1 {V2}", "confirmar 1 zzzzzzzzzzzz",
+                     f"confirmar 1 {full}0", "confirmar 1 " + "0" * 12,
+                     f"confirmar 1 {full[1:13]}") == [wrong, OPEN] * 6
+    assert desk.decided == [] and not engine.orders and engine.state.name == "DRAFT"
+    assert desk.type("alterar BOVAA1500 preco 4.15", f"confirmar 1 {full}")[2:4] == [
+        "Recusada pelo motor: resumo divergente.",
+        f"Você confirmou a versão 1; a boleta está na versão 2 (resumo {V2})."]
+    assert desk.decided == [(1, 1)] and not engine.orders
+    other = f"O resumo digitado não é o da versão {{}}: confira os 12 caracteres da tela. {UNSENT}"
+    assert desk.type(f"confirmar 1 {V2}", f"confirmar 2 {V1}", "confirmar 3 " + V2)[::2] == [
+        other.format(1), other.format(2), f"Versão desconhecida nesta boleta. {UNSENT}"]
+    assert desk.decided == [(1, 1)]
+    assert engine.state.name == "DRAFT"
+    events = desk.session.receipt("T1").events
+    assert [event.kind for event in events] == [Event.PREVIEW, Event.PREVIEW]
+    assert desk.type(f"confirmar 2 {V2}")[0] == f"Confirmada a versão 2 (resumo {V2})."
+    assert desk.decided == [(1, 1), (2, 2)]
+    assert list(engine.orders) == ["T1:BOVAA1500:1"] and engine.state.name == "WORKING"
+    decision = next(json.loads(event.payload)["decision"]
+                    for event in desk.session.receipt("T1").events
+                    if b'"decision"' in event.payload)
+    assert (decision["nonce"], decision["version"], decision["digest"][:12],
+            decision["action"]) == ("terminal-2", 2, V2, "EXECUTE")
+    assert desk.type(f"confirmar 2 {V2}", "alterar BOVAA1500 preco 4.20") == [
+        "Recusada pelo motor: estado incompatível.",
+        HEAD.format("Em execução", 2, V2, "02", "Não se aplica: Em execução"),
+        "Alteração recusada: estado incompatível.",
+        HEAD.format("Em execução", 2, V2, "02", "Não se aplica: Em execução")]
+    assert desk.decided == [(1, 1), (2, 2), (2, 3)] and list(engine.orders) == ["T1:BOVAA1500:1"]
+
+
+def test_tm3_edits_make_versions_and_refusals_keep_the_ticket() -> None:
+    """Preço, quantidade e limite; vírgula decimal; recusa em português, sem mudar a versão."""
+    desk = Desk()
+    refused = "Alteração recusada: {}."
+    stuck = HEAD.format("Proposta", 2, "ef327b551d89", "02", "Não avança: limites assinados")
+    assert desk.type(
+        "alterar BOVAA1550 quantidade 200", "alterar limite 205,00", "alterar limite abc",
+        "alterar BOVAA1500 quantidade 1,5", "alterar BOVAA1500 preco -1",
+        "alterar XPTO preco 1", "alterar BOVAA1500 quantidade 150") == [
+        refused.format("quantidade de proteção insuficiente"), OPEN,
+        EDITED, stuck,
+        refused.format("série ou valor inválido"), stuck,
+        refused.format("série ou valor inválido"), stuck,
+        refused.format("valor fora do permitido"), stuck,
+        refused.format("série ou valor inválido"), stuck,
+        refused.format("quantidade deve ser múltipla do lote"), stuck]
+    preview = desk.session.engine("T1").preview
+    assert preview is not None and (preview.version, str(preview.net_limit)) == (2, "205.00")
+    blocked = "Não avança: limites assinados"
+    assert desk.type("alterar limite 210", "alterar BOVAA1500 quantidade 200",
+                     "alterar BOVAA1550 quantidade 200") == [
+        EDITED, HEAD.format("Proposta", 3, V1, "02", "Pode confirmar"),
+        EDITED, HEAD.format("Proposta", 4, "405d4349f388", "02", blocked),
+        EDITED, HEAD.format("Proposta", 5, "20d62d163b52", "02", blocked)]
+    assert [leg.signed for leg in desk.session.engine("T1").legs()] == [200, 200]
+
+
+def test_tm4_tape_only_moves_forward_and_the_clock_follows_it() -> None:
+    """«avancar» consome um evento por vez, leva o relógio ao evento e para no fim da fita."""
+    desk = Desk()
+    assert desk.type("avancar", "avancar", "avancar") == [
+        "Fita no evento 3.", HEAD.format("Proposta", 1, V1, "04", "Pode confirmar"),
+        "Fita no evento 4.", HEAD.format("Proposta", 1, V1, "05", "Pode confirmar"),
+        "A fita acabou.", HEAD.format("Proposta", 1, V1, "05", "Pode confirmar")]
+    assert [view.instante.second for view in desk.drawn] == [2, 4, 5, 5]
+    late = Desk()
+    assert late.type(f"confirmar 1 {V1}", "avancar", "avancar")[-1] == HEAD.format(
+        "Concluída", 1, V1, "05", "Não se aplica: Concluída")
+    assert [leg.executed for leg in late.session.engine("T1").legs()] == [100, 100]
+
+
+def test_tm5_market_and_verification_warnings_are_said_before_the_prompt() -> None:
+    """O terminal repete o aviso de mercado e o de verificação que a tela mostra."""
+    blocked = Desk("bova_adverso")
+    why = "spread aberto, pouca profundidade, leilão"
+    head = HEAD.format("Proposta", 1, "d40df1ac6b8c", "02", f"Não avança: {why}")
+    market = f"Mercado para esta boleta: Bloqueado: {why}"
+    assert blocked.type("confirmar 1 d40df1ac6b8c") == [
+        f"Recusada pelo motor: {why}.", head, market]
+    assert blocked.said[1:3] == [head, market] and not blocked.session.engine("T1").orders
+    assert blocked.decided == [(1, 1)]
+    stale = Desk("bova_vencida", 3, "14:00:20")
+    caution = "Mercado para esta boleta: Cautela: cotação antiga"
+    assert stale.type("confirmar 1 bc6c74993ec7") == [
+        "Confirmada a versão 1 (resumo bc6c74993ec7).",
+        "T1 · Em execução · versão 1 · resumo bc6c74993ec7 · 25/11/2026 14:00:20 UTC · "
+        "Não se aplica: Em execução", caution]
+    assert stale.said[2] == caution
+    loose = Desk("bova_descoberta")
+    check = ("Cuidado: venda sem cobertura rastreada de BOVAA1600. O QUIMERA não confirma a "
+             "cobertura nem estima a garantia. Quem verifica é você, antes de confirmar.")
+    assert loose.type("confirmar 1 60ae9ceaae85", "avancar") == [
+        "Confirmada a versão 1 (resumo 60ae9ceaae85).",
+        "T1 · Em execução · versão 1 · resumo 60ae9ceaae85 · 25/11/2026 14:00:02 UTC · "
+        "Não se aplica: Em execução", check,
+        "Fita no evento 3.",
+        "T1 · Concluída · versão 1 · resumo 60ae9ceaae85 · 25/11/2026 14:00:04 UTC · "
+        "Não se aplica: Concluída", check]
+    assert loose.said[2] == check
+    calm = Desk()
+    assert calm.type() == [] and calm.said == [HELP, OPEN]
+
+
+def test_tm6_unknown_lines_only_show_the_help_and_blank_lines_do_nothing() -> None:
+    """Comando desconhecido não muda nada nem redesenha; «sair» encerra e ignora o resto."""
+    desk = Desk()
+    assert desk.type("ajuda", "", "   ", "confirmar 1", "confirmar", "avancar agora",
+                     "CONFIRMA 1 " + V1, "sair agora", f"confirmar 1 {V1} agora") == [HELP] * 7
+    assert len(desk.drawn) == 1 and desk.decided == []
+    assert desk.type("alterar", "alterar BOVAA1500 strike 1") == [HELP, OPEN, HELP, OPEN]
+    assert desk.type("SAIR", "avancar") == [] and desk.type("  Sair  ") == []
+    assert desk.session.engine("T1").preview.version == 1  # type: ignore[union-attr]
+
+
+def test_tm7_screen_file_follows_every_state_shown(tmp_path: Path) -> None:
+    """A tela ao lado é a mesma visão do terminal, regravada a cada estado mostrado."""
+    desk = Desk()
+    desk.type("alterar BOVAA1500 preco 4.15", "foo", f"confirmar 2 {V2}", "avancar")
+    assert [(view.versao, view.estado.value) for view in desk.drawn] == [
+        (1, "DRAFT"), (2, "DRAFT"), (2, "WORKING"), (2, "WORKING")]
+    code, said, tela = play(tmp_path, "bova_calmo", 2, "14:00:02",
+                            "alterar BOVAA1500 preco 4.15")
+    assert code == 0 and said[-1] == HEAD.format("Proposta", 2, V2, "02", "Pode confirmar")
+    session = official("bova_calmo", 1)
+    session.advance_to(2)
+    assert tela.read_text(encoding="utf-8") != render_ticket(ticket_view(
+        session, "T1", datetime.fromisoformat("2026-11-25T14:00:02+00:00")))
+    assert f">{V2}<" in tela.read_text(encoding="utf-8")
+    code, said, tela = play(tmp_path, "bova_adverso", 2, "14:00:02")
+    session = official("bova_adverso", 1)
+    session.advance_to(2)
+    assert code == 0 and tela.read_text(encoding="utf-8") == render_ticket(ticket_view(
+        session, "T1", datetime.fromisoformat("2026-11-25T14:00:02+00:00")))
+
+
+@pytest.mark.parametrize(("change", "reason"), [
+    ({"--passos": "0"}, "número de passos fora do roteiro"),
+    ({"--passos": "3"}, "número de passos fora do roteiro"),
+    ({"--boleta": "T9"}, "boleta não aberta neste ponto do roteiro"),
+    ({"--instante": "2026-11-25T14:00:00Z"}, "passo anterior ao último evento"),
+    ({"--instante": "2026-11-25T14:00:05Z"}, "passo posterior ao próximo evento"),
+    ({"--instante": "2026-11-25T14:00:02"}, "instante sem fuso"),
+    ({"--avanca-ate": "1"}, "retrocesso de sequência"),
+])
+def test_tm8_bad_opening_ends_with_code_two_and_no_screen(
+    tmp_path: Path, change: dict[str, str], reason: str,
+) -> None:
+    """Ponto inválido do roteiro: código 2, motivo no log, nenhum arquivo e nenhum comando lido."""
+    tela = tmp_path / "tela.html"
+    options = {"--replay": str(FIXTURES / "bova_calmo.replay.json"),
+               "--roteiro": str(FIXTURES / "bova_calmo.roteiro.json"), "--passos": "1",
+               "--avanca-ate": "2", "--boleta": "T1", "--instante": "2026-11-25T14:00:02Z",
+               "--tela": str(tela)} | change
+    said: list[str] = []
+    lines = iter(["confirmar 1 " + V1])
+    seen: list[str] = []
+    sink = logger.add(seen.append, format="{message}")
+    try:
+        code = main([part for pair in options.items() for part in pair], lines=lines,
+                    say=said.append)
+    finally:
+        logger.remove(sink)
+    assert code == 2 and said == [] and not tela.exists()
+    assert seen == [f"Terminal encerrado: {reason}\n"] and next(lines) == "confirmar 1 " + V1
+
+
+def test_tm9_existing_screen_file_is_never_overwritten_at_opening(tmp_path: Path) -> None:
+    """O arquivo da tela tem de ser novo; o do usuário não é tocado."""
+    tela = tmp_path / "bova_calmo.html"
+    tela.write_text("meu arquivo", encoding="utf-8")
+    seen: list[str] = []
+    sink = logger.add(seen.append, format="{message}")
+    try:
+        code, said, _ = play(tmp_path, "bova_calmo", 2, "14:00:02", "sair")
+    finally:
+        logger.remove(sink)
+    assert code == 2 and said == [] and tela.read_text(encoding="utf-8") == "meu arquivo"
+    assert seen == ["Terminal encerrado: arquivo da tela já existe; escolha um nome novo\n"]
+
+
+@pytest.mark.parametrize("refusal", [EngineRefusal, DecisionRefusal, SequenceRefusal,
+                                     DeadlineRefusal])
+def test_tm10_every_engine_refusal_is_said_and_nothing_else_is_swallowed(
+    monkeypatch: pytest.MonkeyPatch, refusal: type[ValueError],
+) -> None:
+    """As quatro recusas do motor viram frase; defeito que não é recusa aparece como defeito."""
+    desk = Desk()
+
+    def refuse(*_: object) -> None:
+        raise refusal("prazo de envio vencido")
+
+    monkeypatch.setattr(TicketEngine, "confirm", refuse)
+    monkeypatch.setattr(TicketEngine, "edit", refuse)
+    assert desk.type(f"confirmar 1 {V1}", "alterar limite 205") == [
+        "Recusada pelo motor: prazo de envio vencido.", OPEN,
+        "Alteração recusada: prazo de envio vencido.", OPEN]
+
+    for defect in (RuntimeError, ValueError, KeyError, InvalidTransition, SessionRefusal,
+                   VenueRefusal, TriggerRefusal):
+        def broken(*_: object, kind: type[Exception] = defect) -> None:
+            raise kind("defeito")
+
+        monkeypatch.setattr(TicketEngine, "confirm", broken)
+        monkeypatch.setattr(TicketEngine, "edit", broken)
+        for line in (f"confirmar 1 {V1}", "alterar limite 205", "alterar BOVAA1500 preco 4,15"):
+            with pytest.raises(defect, match="defeito"):
+                desk.type(line)
+
+
+def test_tm11_script_issues_one_execute_decision_per_attempt_bound_to_the_typed_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cada tentativa que chega ao motor tem identificador próprio, validade do roteiro e prévia."""
+    issued: list[tuple[object, ...]] = []
+
+    def spy(action: Action, **kw: object) -> HumanDecision:
+        preview = kw["preview"]
+        assert isinstance(preview, Preview)
+        issued.append((action, kw["ticket"], kw["nonce"], preview.version, preview.digest[:12],
+                       str(kw["issued_at"])[11:19], str(kw["expires_at"])[11:19]))
+        return issue(action, **kw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(opener, "issue", spy)
+    code, _, _ = play(tmp_path, "bova_calmo", 2, "14:00:02", "alterar BOVAA1500 preco 4.15",
+                      f"confirmar 1 {V1}", f"confirmar 9 {V1}", f"confirmar 2 {V1}", "avancar",
+                      f"confirmar 2 {V2}")
+    assert code == 0 and issued == [
+        (Action.EXECUTE, "T1", "terminal-1", 1, V1, "14:00:02", "14:01:02"),
+        (Action.EXECUTE, "T1", "terminal-2", 2, V2, "14:00:04", "14:01:04")]
+
+
+def test_tm12_numbers_are_plain_ascii_digits_and_the_engine_never_sees_the_rest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Dígito de outra escrita, sublinhado, expoente e sinal de mais não são número aqui."""
+    desk = Desk()
+    seen: list[str] = []
+    edit = TicketEngine.edit
+
+    def spy(self: TicketEngine, ref: FieldRef, value: object, now: datetime) -> None:
+        seen.append(str(value))
+        edit(self, ref, value, now)
+
+    monkeypatch.setattr(TicketEngine, "edit", spy)
+    typed = ("alterar BOVAA1500 quantidade ٢٠٠", "alterar BOVAA1500 quantidade ２００",
+             "alterar BOVAA1500 quantidade 2_00", "alterar BOVAA1500 quantidade +200",
+             "alterar BOVAA1500 quantidade -100", "alterar BOVAA1500 quantidade 1e2",
+             "alterar limite 1_0_5", "alterar limite 1e3", "alterar limite ２０５",
+             "alterar limite +205", "alterar limite 205,", "alterar limite ,5",
+             "alterar limite 2,0,5", "alterar limite nan", "alterar limite infinity",
+             "alterar BOVAA1500 preco ٤,١٥", "alterar BOVAA1500 preco 4.1.5",
+             "alterar BOVAＡ1500 preco 4,15")
+    assert desk.type(*typed) == ["Alteração recusada: série ou valor inválido.",
+                                 OPEN] * len(typed)
+    assert seen == []
+    assert desk.type("alterar limite -5,50", "alterar BOVAA1500 quantidade 0200")[::2] == [
+        EDITED, EDITED]
+    assert seen == ["-5.50", "200"]
+
+
+@pytest.mark.parametrize("defect", [KeyError, ValueError, OSError, SessionRefusal])
+def test_tm13_a_defect_during_the_session_is_not_reported_as_a_bad_opening(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, defect: type[Exception],
+) -> None:
+    """Depois de aberto, o script não traduz erro: defeito sobe com o rastro."""
+    def broken(self: Terminal, lines: object) -> None:
+        raise defect("defeito")
+
+    monkeypatch.setattr(Terminal, "run", broken)
+    with pytest.raises(defect, match="defeito"):
+        play(tmp_path, "bova_calmo", 2, "14:00:02", "sair")
+    assert (tmp_path / "bova_calmo.html").read_text(encoding="utf-8") == ""
+
+
+def test_tm14_screen_is_swapped_from_a_fresh_exclusive_file_beside_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A tela troca de uma vez, de um provisório novo; o que já existe ao lado não é tocado."""
+    mine = tmp_path / "meu_relatorio.txt"
+    mine.write_text("meu relatório", encoding="utf-8")
+    trap = tmp_path / "bova_calmo.html.novo"
+    trap.symlink_to(mine)
+    swaps: list[tuple[Path, Path, str]] = []
+    replace = os.replace
+
+    def spy(src: str, dst: Path) -> None:
+        swaps.append((Path(src), Path(dst), Path(src).read_text(encoding="utf-8")))
+        replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", spy)
+    code, _, tela = play(tmp_path, "bova_calmo", 2, "14:00:02", "alterar BOVAA1500 preco 4.15")
+    assert code == 0 and mine.read_text(encoding="utf-8") == "meu relatório"
+    assert trap.is_symlink() and sorted(tmp_path.iterdir()) == sorted([tela, mine, trap])
+    assert [(src.parent, dst) for src, dst, _ in swaps] == [(tmp_path, tela)] * 2
+    assert len({src for src, _, _ in swaps} - {tela, trap}) == 2
+    assert all(src.name.startswith("bova_calmo.html.") and src.name.endswith(".novo")
+               for src, _, _ in swaps)
+    assert swaps[1][2] == tela.read_text(encoding="utf-8") and f">{V2}<" in swaps[1][2]
+    assert f">{V1}<" in swaps[0][2]
+
+
+def test_tm15_decision_validity_and_ticket_come_from_the_script_and_the_command_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A validade é a do roteiro e a boleta é a pedida, não constantes do terminal."""
+    issued: list[tuple[object, ...]] = []
+
+    def spy(action: Action, **kw: object) -> HumanDecision:
+        issued.append((action, kw["ticket"], kw["nonce"], str(kw["issued_at"])[11:19],
+                       str(kw["expires_at"])[11:19]))
+        return issue(action, **kw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(opener, "issue", spy)
+    short = tmp_path / "roteiro45.json"
+    script = json.loads((FIXTURES / "bova_calmo.roteiro.json").read_text(encoding="utf-8"))
+    short.write_text(json.dumps(script | {"decision_ttl_s": 45}), encoding="utf-8")
+    code, said, _ = play(tmp_path, "bova_calmo", 2, "14:00:02", f"confirmar 1 {V1}",
+                         script=short)
+    assert code == 0 and said[2] == f"Confirmada a versão 1 (resumo {V1})."
+    other = tmp_path / "t2"
+    other.mkdir()
+    code, said, _ = play(other, "rapido", 2, "14:00:01", "confirmar 1 9f9a4338253a", steps=2,
+                         ticket="T2", day="2026-11-23")
+    assert code == 0 and said[1:3] == [
+        "T2 · Proposta · versão 1 · resumo 9f9a4338253a · 23/11/2026 14:00:01 UTC · "
+        "Pode confirmar", "Confirmada a versão 1 (resumo 9f9a4338253a)."]
+    assert issued == [(Action.EXECUTE, "T1", "terminal-1", "14:00:02", "14:00:47"),
+                      (Action.EXECUTE, "T2", "terminal-1", "14:00:01", "14:01:01")]
+
+
+def test_tm16_keyboard_input_ends_at_end_of_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sem linhas injetadas, lê do teclado com o prompt da boleta e para no fim da entrada."""
+    prompts: list[str] = []
+    typed = iter(["avancar"])
+
+    def keyboard(prompt: str = "") -> str:
+        prompts.append(prompt)
+        if len(prompts) > 2:
+            raise AssertionError("leu depois do fim da entrada")
+        try:
+            return next(typed)
+        except StopIteration:
+            raise EOFError from None
+
+    monkeypatch.setattr(builtins, "input", keyboard)
+    said: list[str] = []
+    code = main(["--replay", str(FIXTURES / "bova_calmo.replay.json"),
+                 "--roteiro", str(FIXTURES / "bova_calmo.roteiro.json"), "--passos", "1",
+                 "--avanca-ate", "2", "--boleta", "T1", "--instante", "2026-11-25T14:00:02Z",
+                 "--tela", str(tmp_path / "tela.html")], say=said.append)
+    assert code == 0 and prompts == ["boleta> ", "boleta> "]
+    assert said[2:] == ["Fita no evento 3.", HEAD.format("Proposta", 1, V1, "04",
+                                                         "Pode confirmar")]
