@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-04 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #212 parado no vermelho `f453b4d`; Adendo 1 liberado em 04/12/2026 (aguarda implementador).
+**Última atualização:** 2026-12-04 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #212 integrado em `41eed65` (DL4-PR04 fechado); Adendo 2 liberado em 04/12/2026 (aguarda implementador); depois, acompanhamento por perna.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -259,6 +259,21 @@ de decisão antes de dado real (M4).
 - **Pendência nova, sem cartão:** seis erros de `mypy --strict` em
   `tests/unit/derivatives/ticket/test_session.py`, anteriores ao PR #212; os testes estão
   fora do portão de tipagem.
+- **PR #212 integrado em `41eed65` (04/12/2026), GO do revisor** na cabeça `cbfa7af`.
+  **O DL4-PR04 está fechado.** Falta a prova de uso de Francisco (§10 do cartão).
+- **Adendo 2 ao DL4-PR04 liberado em 04/12/2026**, pré-autorizado, antes do acompanhamento
+  por perna (`claude/derivativos/cards/DL4-PR04_ADENDO_2.md`; anexos `*_AD2_*` no mesmo
+  local, SHA-256 conferidos lá). Base `41eed65`, PR novo. B-1/B-2: versão e quantidade com
+  até 9 dígitos (duas linhas em `terminal.py`; número com milhares de dígitos derrubava o
+  terminal). L-1: TM17 (do teclado ao motor só chega `confirm` com `EXECUTE`) e
+  `test_terminal_has_no_side_door_to_a_decision` (sem `HumanDecision` montada à mão, sem
+  método de decisão do motor no script, sem `importlib`, `sys.modules`, `globals`, `vars`,
+  `exec`). L-2: dois casos no TM8. Esperado: boleta 768; arquitetura 140; portão 11.796/16;
+  tipagem 187 arquivos; vermelho 2 e 906 (boleta mais arquitetura); 30 mutantes.
+- **Lição do planejador (relatório de `cbfa7af`):** quando o assunto é quem pode decidir, o
+  teste prende o efeito (que decisões chegam ao motor), não só a grafia da chamada.
+- **Pendência nova, sem cartão (N-3):** validade absurda no roteiro com `--passos 1` abre o
+  terminal e estoura no primeiro `confirmar`, com rastro.
 - **Depois do DL4-PR04:** acompanhamento por perna; depois visor de recibo. Ao sair do
   terminal o recibo não é gravado (cartão do visor).
 - **Decisões do planejador sobre as notas do revisor (vetáveis):** N-8 (rótulos da curva no
