@@ -2,6 +2,8 @@
 import ast
 from pathlib import Path
 
+import pytest
+
 from backend.derivatives.oplab import routes
 from backend.derivatives.ticket.models import Environment
 from tests.architecture.derivatives_imports import local_targets
@@ -151,9 +153,13 @@ def test_engine_only_accesses_its_own_private_attributes() -> None:
             assert isinstance(node.value, ast.Name) and node.value.id == "self", ast.unparse(node)
 
 
-def test_ticket_replay_script_imports_and_clock() -> None:
-    """O humano simulado usa apenas o domínio da boleta e o horário da fita."""
-    path = ROOT / "scripts/derivatives_ticket_replay.py"
+HUMAN_SCRIPTS = ("scripts/derivatives_ticket_replay.py", "scripts/derivatives_ticket_terminal.py")
+
+
+@pytest.mark.parametrize("script", HUMAN_SCRIPTS)
+def test_ticket_replay_script_imports_and_clock(script: str) -> None:
+    """O humano, roteirizado ou ao teclado, usa só o domínio da boleta e o horário da fita."""
+    path = ROOT / script
     tree = ast.parse(path.read_text())
     imports = _imports(path)
     for name in imports:
@@ -187,9 +193,9 @@ def _resolved(node: ast.AST, bindings: dict[str, str]) -> str:
 
 
 def test_script_gate_authority_is_exclusive() -> None:
-    """Somente o roteiro pode importar o emissor de decisões no diretório scripts."""
+    """Só o roteiro e o terminal importam o emissor de decisões no diretório scripts."""
     for path in (ROOT / "scripts").rglob("*.py"):
-        if path == ROOT / "scripts/derivatives_ticket_replay.py":
+        if path in {ROOT / script for script in HUMAN_SCRIPTS}:
             continue
         names = _imports(path)
         assert TICKET + ".gate.issue" not in names and TICKET + ".gate.*" not in names, path
@@ -198,3 +204,19 @@ def test_script_gate_authority_is_exclusive() -> None:
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and node.attr == "issue":
                 assert _resolved(node, bindings) != TICKET + ".gate.issue", path
+
+
+def test_terminal_script_only_issues_execute_decisions() -> None:
+    """O terminal emite decisão num único ponto, e só para confirmar a execução."""
+    tree = ast.parse((ROOT / HUMAN_SCRIPTS[1]).read_text())
+    bindings = _script_bindings(tree)
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+             and _resolved(node.func, bindings) == TICKET + ".gate.issue"]
+    assert [ast.unparse(call.args[0]) for call in calls] == ["Action.EXECUTE"]
+    assert not any(isinstance(node, ast.Attribute) and node.attr in (
+        "ARM", "DISARM", "DISCARD", "RESUME", "CANCEL_ORDER") for node in ast.walk(tree))
+    module = ast.parse((ROOT / "backend/derivatives/ticket/terminal.py").read_text())
+    assert not any(isinstance(node, ast.Attribute) and node.attr in (
+        "arm", "disarm", "discard", "resume", "cancel", "pause", "reconcile", "open",
+        "external") for node in ast.walk(module))
+
