@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-03 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; DL4-PR04 aguarda a L2 de Francisco; depois DL4-PR03E2.
+**Última atualização:** 2026-12-04 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026 (aguarda implementador).
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -230,6 +230,22 @@ de decisão antes de dado real (M4).
   **O DL4-PR03E está fechado.** Próximo: DL4-PR04, que só espera a L2 de Francisco
   (confirmação por terminal ou por página). Recomendação do planejador: terminal.
   Confirmar pelo celular está fora da Fase 4 (não-objetivo da blueprint).
+- **L2 decidida por Francisco em 03/12/2026: terminal.** Página e celular ficam fora.
+- **DL4-PR04 liberado em 04/12/2026** ( no
+  projeto; anexos em , SHA-256 conferidos no local).
+  Base . Entrega  e
+  :  (o resumo não
+  inclui a versão; medido), , , , com a tela em HTML regravada a
+  cada estado. Não muda o motor, a visão nem o gabarito;  ganha três funções
+  públicas sem mudar os bytes das quatro telas. Esperado: boleta 757; arquitetura 138;
+  portão 11.783/16; vermelho 20 e 737 (com esqueleto, ); sete
+  sessões idênticas; 62 mutantes novos e os 49 de tela reaplicados.
+- **Decisão do planejador no DL4-PR04 (vetável por Francisco), P1:** o terminal é o
+  segundo emissor de decisão humana em , só , num único ponto;
+   continua sem emitir. Muda dois testes de  e cria um.
+  Demais escolhas (P2 a P7) e observações (O-1 a O-3) no §9 do cartão.
+- **Depois do DL4-PR04:** acompanhamento por perna; depois visor de recibo. Ao sair do
+  terminal o recibo não é gravado (cartão do visor).
 - **Decisões do planejador sobre as notas do revisor (vetáveis):** N-8 (rótulos da curva no
   strangle) não se corrige agora; a regra do T3 é refeita quando entrar na tela estrutura
   além da trava. N-7: largura com boletas grandes aceita como está. N-9: validador de perna
