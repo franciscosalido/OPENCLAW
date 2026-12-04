@@ -231,6 +231,54 @@ def verification_text(view: TicketView) -> str:
             "estima a garantia. Quem verifica é você, antes de confirmar.")
 
 
+REMAINDER = ("Restante é o que não foi executado nem está em ordem aberta: ainda não enviado, "
+             "ou encerrado sem execução. As ordens dizem qual.")
+SIGNED_ONLY = ("Os painéis de preço, resultado no vencimento, custo e risco descrevem a versão "
+               "assinada inteira, não o que foi executado.")
+
+
+def orders_text(view: TicketView) -> str:
+    """As ordens da boleta com o rótulo do motor, iguais na tela e no terminal."""
+    if not view.ordens:
+        return "Ordens: nenhuma enviada."
+    return "Ordens: " + "; ".join(f"{order.ordem}, {order.rotulo}" for order in view.ordens) + "."
+
+
+def execution_lines(view: TicketView) -> tuple[str, ...]:
+    """Uma linha por perna da versão confirmada e a das ordens; nada antes da confirmação."""
+    lines = [f"{leg.lado_rotulo} {leg.serie}: assinada {done.assinada} · executada "
+             f"{done.executada} · aberta {done.aberta} · restante {done.restante} · preço médio "
+             f"{ABSENT if done.preco_medio is None else num(done.preco_medio)}"
+             for leg in view.pernas if (done := leg.execucao) is not None]
+    return (*lines, orders_text(view)) if lines else ()
+
+
+def _execution_panel(view: TicketView) -> str:
+    rows = []
+    for index, leg in enumerate(view.pernas):
+        done, prefix = leg.execucao, f"pernas.{index}.execucao"
+        if done is None:
+            return ""
+        side = "compra" if leg.lado == "BUY" else "venda"
+        average = ABSENT if done.preco_medio is None else num(done.preco_medio)
+        rows.append("<tr>" + f'<td><span class="lado {side}">{escape(leg.lado_rotulo)}</span></td>'
+                    + f"<td>{escape(leg.serie)}</td>"
+                    + _cell(f"{prefix}.assinada", str(done.assinada), "num")
+                    + _cell(f"{prefix}.executada", str(done.executada), "num")
+                    + _cell(f"{prefix}.aberta", str(done.aberta), "num")
+                    + _cell(f"{prefix}.restante", str(done.restante), "num")
+                    + _cell(f"{prefix}.preco_medio", average, "num") + "</tr>")
+    head = "<tr><th>Lado</th><th>Ticker</th>" + "".join(
+        f'<th class="num">{h}</th>' for h in (
+            "Assinada", "Executada", "Aberta", "Restante", "Preço médio")) + "</tr>"
+    return "".join((
+        f'<div class="painel"><div><h2>Execução da versão {view.versao}, por perna</h2>',
+        f'<div class="rolagem"><table>{head}{"".join(rows)}</table></div>',
+        _tag("p", "ordens", orders_text(view), "nota"),
+        f'<p class="nota">{escape(REMAINDER)}</p>',
+        f'<p class="nota">{escape(SIGNED_ONLY)}</p></div></div>'))
+
+
 def render_ticket(view: TicketView) -> str:
     """Documento HTML autocontido da boleta, sem script, rede nem recurso externo."""
     cost = view.custo
@@ -269,6 +317,7 @@ def render_ticket(view: TicketView) -> str:
         "<p>Mercado para esta boleta: ",
         _tag("span", "mercado", guard_text(view.mercado), _guard_class(view.mercado)),
         "</p>", _tag("p", "veredito.pernas", legs, "nota"), check, "</div>",
+        _execution_panel(view),
         '<div class="painel"><div><h2>Preço da estrutura, por unidade</h2>',
         _unit_panel(view.preco_unidade, view.preco_unidade_indisponivel),
         "</div><div><h2>Resultado no vencimento, aos preços-limite</h2>",
