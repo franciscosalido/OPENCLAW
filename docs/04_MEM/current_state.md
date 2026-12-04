@@ -231,18 +231,18 @@ de decisão antes de dado real (M4).
   (confirmação por terminal ou por página). Recomendação do planejador: terminal.
   Confirmar pelo celular está fora da Fase 4 (não-objetivo da blueprint).
 - **L2 decidida por Francisco em 03/12/2026: terminal.** Página e celular ficam fora.
-- **DL4-PR04 liberado em 04/12/2026** ( no
-  projeto; anexos em , SHA-256 conferidos no local).
-  Base . Entrega  e
-  :  (o resumo não
-  inclui a versão; medido), , , , com a tela em HTML regravada a
-  cada estado. Não muda o motor, a visão nem o gabarito;  ganha três funções
+- **DL4-PR04 liberado em 04/12/2026** (`claude/derivativos/cards/DL4-PR04_SUPERCARD.md` no
+  projeto; anexos em `reports/fase04/DL4-PR04/planejador/`, SHA-256 conferidos no local).
+  Base `1a848ca`. Entrega `backend/derivatives/ticket/terminal.py` e
+  `scripts/derivatives_ticket_terminal.py`: `confirmar <versão> <resumo>` (o resumo não
+  inclui a versão; medido), `alterar`, `avancar`, `sair`, com a tela em HTML regravada a
+  cada estado. Não muda o motor, a visão nem o gabarito; `screen.py` ganha três funções
   públicas sem mudar os bytes das quatro telas. Esperado: boleta 757; arquitetura 138;
-  portão 11.783/16; vermelho 20 e 737 (com esqueleto, ); sete
+  portão 11.783/16; vermelho 20 e 737 (com esqueleto, `DL4-PR04_VERMELHO.patch`); sete
   sessões idênticas; 62 mutantes novos e os 49 de tela reaplicados.
 - **Decisão do planejador no DL4-PR04 (vetável por Francisco), P1:** o terminal é o
-  segundo emissor de decisão humana em , só , num único ponto;
-   continua sem emitir. Muda dois testes de  e cria um.
+  segundo emissor de decisão humana em `scripts/`, só `Action.EXECUTE`, num único ponto;
+  `backend/` continua sem emitir. Muda dois testes de `test_ticket_boundaries.py` e cria um.
   Demais escolhas (P2 a P7) e observações (O-1 a O-3) no §9 do cartão.
 - **Depois do DL4-PR04:** acompanhamento por perna; depois visor de recibo. Ao sair do
   terminal o recibo não é gravado (cartão do visor).
