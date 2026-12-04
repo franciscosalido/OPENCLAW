@@ -241,3 +241,57 @@ def test_terminal_script_only_issues_execute_decisions() -> None:
         "external") for node in ast.walk(module))
     assert not any(isinstance(node, ast.Name) and node.id in ("getattr", "__import__")
                    for node in ast.walk(module))
+
+
+TERMINAL_FILES = (HUMAN_SCRIPTS[1], "backend/derivatives/ticket/terminal.py")
+DYNAMIC_NAMES = frozenset({
+    "importlib", "globals", "locals", "vars", "exec", "eval", "compile", "getattr", "setattr",
+    "delattr", "__import__", "__builtins__", "builtins"})
+DYNAMIC_ATTRS = frozenset({
+    "modules", "__dict__", "__globals__", "__class__", "__builtins__", "model_copy",
+    "model_validate", "model_validate_json", "model_validate_strings", "model_construct",
+    "model_fields", "__fields__", "import_module"})
+ENGINE_DECISIONS = frozenset({
+    "confirm", "discard", "arm", "disarm", "cancel", "resume", "pause", "reconcile", "edit",
+    "propose", "external"})
+
+
+@pytest.mark.parametrize("path", TERMINAL_FILES)
+def test_terminal_has_no_side_door_to_a_decision(path: str) -> None:
+    """O terminal não monta decisão à mão nem alcança o emissor ou o motor por via dinâmica.
+
+    `HumanDecision` só aparece como tipo; o módulo do emissor só entra pelo `import` direto,
+    sem apelido; nada de `importlib`, `sys.modules`, `globals`, `vars`, `exec` e parecidos.
+    No script, nenhum método de decisão do motor é chamado: tudo passa por `Terminal`.
+    """
+    tree = ast.parse((ROOT / path).read_text())
+    nodes = list(ast.walk(tree))
+    names = {node.id for node in nodes if isinstance(node, ast.Name)}
+    attrs = {node.attr for node in nodes if isinstance(node, ast.Attribute)}
+    assert not names & DYNAMIC_NAMES and not attrs & DYNAMIC_ATTRS
+    modules = [alias.name for node in nodes if isinstance(node, ast.Import)
+               for alias in node.names]
+    modules += [node.module or "" for node in nodes if isinstance(node, ast.ImportFrom)]
+    assert not any(name.split(".")[0] in ("importlib", "builtins") for name in modules)
+    assert not any(isinstance(node, ast.Constant) and isinstance(node.value, str) and any(
+        word in node.value for word in ("HumanDecision", "gate", "issue", "DISCARD"))
+        and not isinstance(parent, ast.Expr)
+        for parent in nodes for node in ast.iter_child_nodes(parent))
+    script = path == HUMAN_SCRIPTS[1]
+    gate = [node for node in nodes if isinstance(node, ast.ImportFrom)
+            and node.module == TICKET + ".gate"]
+    assert [[(alias.name, alias.asname) for alias in node.names] for node in gate] == [
+        [("Action", None), ("HumanDecision", None), ("issue", None)] if script
+        else [("DecisionRefusal", None), ("HumanDecision", None)]]
+    assert not any(alias.name == "gate" or alias.name.endswith(".gate")
+                   for node in nodes if isinstance(node, (ast.Import, ast.ImportFrom))
+                   for alias in node.names)
+    typed = [node.returns for node in nodes if isinstance(node, ast.FunctionDef)]
+    typed += [node.value for node in nodes if isinstance(node, ast.TypeAlias)]
+    as_type = {id(name) for root in typed if root is not None for name in ast.walk(root)}
+    uses = [node for node in nodes if isinstance(node, ast.Name) and node.id == "HumanDecision"]
+    assert len(uses) == 1 and id(uses[0]) in as_type
+    if script:
+        assert not attrs & ENGINE_DECISIONS
+    else:
+        assert attrs & ENGINE_DECISIONS == {"confirm", "edit"}

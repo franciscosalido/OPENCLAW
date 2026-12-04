@@ -121,8 +121,9 @@ def test_tm2_nothing_is_sent_until_the_engine_accepts_the_typed_version() -> Non
     full = engine.preview.digest if engine.preview else ""
     assert desk.type("confirmar 0 " + V1, "confirmar 2 " + V1, "confirmar x " + V1,
                      "confirmar ١ " + V1, "confirmar -1 " + V1, "confirmar ① " + V1,
-                     "confirmar ¹ " + V1, "confirmar １ " + V1) == [
-        f"Versão desconhecida nesta boleta. {UNSENT}", OPEN] * 8
+                     "confirmar ¹ " + V1, "confirmar １ " + V1, f"confirmar {'1' * 5000} {V1}",
+                     "confirmar 0000000001 " + V1) == [
+        f"Versão desconhecida nesta boleta. {UNSENT}", OPEN] * 10
     wrong = f"O resumo digitado não é o da versão 1: confira os 12 caracteres da tela. {UNSENT}"
     assert desk.type(f"confirmar 1 {V1[:11]}", f"confirmar 1 {V2}", "confirmar 1 zzzzzzzzzzzz",
                      f"confirmar 1 {full}0", "confirmar 1 " + "0" * 12,
@@ -191,7 +192,7 @@ def test_tm4_tape_only_moves_forward_and_the_clock_follows_it() -> None:
         "A fita acabou.", HEAD.format("Proposta", 1, V1, "05", "Pode confirmar")]
     assert [view.instante.second for view in desk.drawn] == [2, 4, 5, 5]
     late = Desk()
-    assert late.type(f"confirmar 1 {V1}", "avancar", "avancar")[-1] == HEAD.format(
+    assert late.type(f"confirmar 000000001 {V1}", "avancar", "avancar")[-1] == HEAD.format(
         "Concluída", 1, V1, "05", "Não se aplica: Concluída")
     assert [leg.executed for leg in late.session.engine("T1").legs()] == [100, 100]
 
@@ -268,6 +269,8 @@ def test_tm7_screen_file_follows_every_state_shown(tmp_path: Path) -> None:
     ({"--instante": "2026-11-25T14:00:05Z"}, "passo posterior ao próximo evento"),
     ({"--instante": "2026-11-25T14:00:02"}, "instante sem fuso"),
     ({"--avanca-ate": "1"}, "retrocesso de sequência"),
+    ({"--roteiro": "[]"}, "model_type"),
+    ({"--roteiro": "ttl", "--passos": "2"}, "date value out of range"),
 ])
 def test_tm8_bad_opening_ends_with_code_two_and_no_screen(
     tmp_path: Path, change: dict[str, str], reason: str,
@@ -278,6 +281,12 @@ def test_tm8_bad_opening_ends_with_code_two_and_no_screen(
                "--roteiro": str(FIXTURES / "bova_calmo.roteiro.json"), "--passos": "1",
                "--avanca-ate": "2", "--boleta": "T1", "--instante": "2026-11-25T14:00:02Z",
                "--tela": str(tela)} | change
+    if "--roteiro" in change:
+        script = json.loads((FIXTURES / "bova_calmo.roteiro.json").read_text(encoding="utf-8"))
+        absurd = json.dumps(script | {"decision_ttl_s": 10**12})
+        (tmp_path / "roteiro.json").write_text(
+            absurd if change["--roteiro"] == "ttl" else change["--roteiro"], encoding="utf-8")
+        options["--roteiro"] = str(tmp_path / "roteiro.json")
     said: list[str] = []
     lines = iter(["confirmar 1 " + V1])
     seen: list[str] = []
@@ -376,13 +385,15 @@ def test_tm12_numbers_are_plain_ascii_digits_and_the_engine_never_sees_the_rest(
              "alterar limite +205", "alterar limite 205,", "alterar limite ,5",
              "alterar limite 2,0,5", "alterar limite nan", "alterar limite infinity",
              "alterar BOVAA1500 preco ٤,١٥", "alterar BOVAA1500 preco 4.1.5",
-             "alterar BOVAＡ1500 preco 4,15")
+             "alterar BOVAＡ1500 preco 4,15", "alterar BOVAA1500 quantidade " + "1" * 5000,
+             "alterar BOVAA1500 quantidade 0000000200")
     assert desk.type(*typed) == ["Alteração recusada: série ou valor inválido.",
                                  OPEN] * len(typed)
     assert seen == []
-    assert desk.type("alterar limite -5,50", "alterar BOVAA1500 quantidade 0200")[::2] == [
-        EDITED, EDITED]
-    assert seen == ["-5.50", "200"]
+    assert desk.type("alterar limite -5,50", "alterar BOVAA1500 quantidade 000000200",
+                     "alterar BOVAA1500 quantidade 999999999")[::2] == [
+        EDITED, EDITED, "Alteração recusada: quantidade deve ser múltipla do lote."]
+    assert seen == ["-5.50", "200", "999999999"]
 
 
 @pytest.mark.parametrize("defect", [KeyError, ValueError, OSError, SessionRefusal])
@@ -480,3 +491,30 @@ def test_tm16_keyboard_input_ends_at_end_of_file(
     assert code == 0 and prompts == ["boleta> ", "boleta> "]
     assert said[2:] == ["Fita no evento 3.", HEAD.format("Proposta", 1, V1, "04",
                                                          "Pode confirmar")]
+
+
+def test_tm17_only_execute_decisions_reach_the_engine_whatever_is_typed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O efeito, não a grafia: do teclado ao motor só chega «confirmar», com decisão EXECUTE."""
+    reached: list[tuple[str, str]] = []
+    for name in ("confirm", "discard", "arm", "disarm", "cancel", "resume", "pause",
+                 "reconcile"):
+        original = getattr(TicketEngine, name)
+
+        def spy(self: TicketEngine, *args: object, _name: str = name,
+                _original: object = original) -> object:
+            actions = [arg.action.value for arg in args if isinstance(arg, HumanDecision)]
+            reached.append((_name, ",".join(actions)))
+            return _original(self, *args)  # type: ignore[operator]
+
+        monkeypatch.setattr(TicketEngine, name, spy)
+    typed = ["descartar", "descartar 1 " + V1, "discard", "armar", "armar 1 " + V1, "arm",
+             "desarmar", "disarm", "cancelar", "cancelar T1:BOVAA1500:1", "cancel", "retomar",
+             "resume", "pausar", "pause", "reconciliar", "negar", "negar 1 " + V1, "recusar",
+             "executar", "executar 1 " + V1, f"confirmar 1 {V1}", "descartar", "cancelar",
+             "cancelar T1:BOVAA1500:1", "pausar", "retomar", "avancar", "descartar", "avancar"]
+    code, said, _ = play(tmp_path, "bova_calmo", 2, "14:00:02", *typed)
+    assert code == 0 and reached == [("confirm", "EXECUTE")]
+    assert said.count(HELP) == len(typed) - 3 + 1
+    assert said[-1] == HEAD.format("Concluída", 1, V1, "05", "Não se aplica: Concluída")
