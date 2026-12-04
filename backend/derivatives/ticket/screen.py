@@ -113,7 +113,8 @@ def _item(field: str, label: str, text: str, classes: str = "") -> str:
     return f"<dt>{escape(label)}</dt>" + _tag("dd", field, text, classes)
 
 
-def _guard_text(guard: GuardView) -> str:
+def guard_text(guard: GuardView) -> str:
+    """Nível da guarda e seus motivos, iguais na tela e no terminal."""
     label = LEVEL_LABELS_PT[guard.nivel]
     return label if not guard.motivos else f"{label}: {', '.join(guard.motivos)}"
 
@@ -155,7 +156,7 @@ def _leg_row(index: int, leg: LegView) -> str:
                   _cell(f"{prefix}.cotacao.idade_s", seconds(quote.idade_s),
                         f"num {stale}".strip()),
                   _cell(f"{prefix}.cotacao.fase", PHASE_LABELS_PT[quote.fase])]
-    cells.append(_cell(f"{prefix}.guarda", _guard_text(leg.guarda), f"quebra {mark}".strip()))
+    cells.append(_cell(f"{prefix}.guarda", guard_text(leg.guarda), f"quebra {mark}".strip()))
     return "<tr>" + "".join(cells) + "</tr>"
 
 
@@ -211,25 +212,36 @@ def _risk_items(view: TicketView) -> str:
             + _item("risco.vencimento.equilibrios", "Ponto de equilíbrio (preço do ativo)", even))
 
 
+def status_text(view: TicketView) -> tuple[str, str]:
+    """Texto e classe do avanço, iguais na tela e no terminal."""
+    advance = view.avanco
+    if advance.situacao is Advance.CAN_CONFIRM:
+        return "Pode confirmar", "avanco"
+    if advance.situacao is Advance.BLOCKED:
+        return f"Não avança: {advance.motivo}", "avanco alerta"
+    return f"Não se aplica: {view.rotulo}", "avanco"
+
+
+def verification_text(view: TicketView) -> str:
+    """Aviso de verificação da venda declarada, igual na tela e no terminal; vazio sem ela."""
+    if not any(leg.sem_cobertura_rastreada for leg in view.pernas):
+        return ""
+    loose = ", ".join(leg.serie for leg in view.pernas if leg.sem_cobertura_rastreada)
+    return (f"Cuidado: venda {UNTRACKED} de {loose}. O QUIMERA não confirma a cobertura nem "
+            "estima a garantia. Quem verifica é você, antes de confirmar.")
+
+
 def render_ticket(view: TicketView) -> str:
     """Documento HTML autocontido da boleta, sem script, rede nem recurso externo."""
-    cost, advance = view.custo, view.avanco
+    cost = view.custo
     net = {Nature.DEBIT: "Paga no máximo ", Nature.CREDIT: "Recebe no mínimo ",
            Nature.ZERO: "Líquido zero: "}[cost.natureza] + brl(cost.liquido_assinado.copy_abs())
-    if advance.situacao is Advance.CAN_CONFIRM:
-        status, status_class = "Pode confirmar", "avanco"
-    elif advance.situacao is Advance.BLOCKED:
-        status, status_class = f"Não avança: {advance.motivo}", "avanco alerta"
-    else:
-        status, status_class = f"Não se aplica: {view.rotulo}", "avanco"
+    status, status_class = status_text(view)
     place, place_note = DESTINATIONS_PT[view.ambiente]
-    legs = "; ".join(f"{leg.lado_rotulo} {leg.serie}: {_guard_text(leg.guarda)}"
+    legs = "; ".join(f"{leg.lado_rotulo} {leg.serie}: {guard_text(leg.guarda)}"
                      for leg in view.pernas)
-    loose = ", ".join(leg.serie for leg in view.pernas if leg.sem_cobertura_rastreada)
-    check = "" if not any(leg.sem_cobertura_rastreada for leg in view.pernas) else _tag(
-        "p", "verificacao", f"Cuidado: venda {UNTRACKED} de {loose}. O QUIMERA não confirma a "
-        "cobertura nem estima a garantia. Quem verifica é você, antes de confirmar.",
-        "verificacao cautela")
+    warning = verification_text(view)
+    check = _tag("p", "verificacao", warning, "verificacao cautela") if warning else ""
     head = "<tr>" + "".join(
         f'<th class="num">{h[1:]}</th>' if h.startswith(">") else f"<th>{h}</th>" for h in (
             "Lado", ">Qtd", "Ticker", "Tipo", "Mod", ">Strike", "Venc.", ">Limite", ">Bid × qtd",
@@ -255,7 +267,7 @@ def render_ticket(view: TicketView) -> str:
         '<div class="veredito"><h2>Pode confirmar agora?</h2>',
         _tag("p", "avanco", status, status_class),
         "<p>Mercado para esta boleta: ",
-        _tag("span", "mercado", _guard_text(view.mercado), _guard_class(view.mercado)),
+        _tag("span", "mercado", guard_text(view.mercado), _guard_class(view.mercado)),
         "</p>", _tag("p", "veredito.pernas", legs, "nota"), check, "</div>",
         '<div class="painel"><div><h2>Preço da estrutura, por unidade</h2>',
         _unit_panel(view.preco_unidade, view.preco_unidade_indisponivel),
