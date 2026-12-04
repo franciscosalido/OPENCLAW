@@ -207,16 +207,37 @@ def test_script_gate_authority_is_exclusive() -> None:
 
 
 def test_terminal_script_only_issues_execute_decisions() -> None:
-    """O terminal emite decisão num único ponto, e só para confirmar a execução."""
-    tree = ast.parse((ROOT / HUMAN_SCRIPTS[1]).read_text())
+    """O que é digitado no terminal só vira decisão num ponto, e só para confirmar a execução.
+
+    Antes de abrir, o processo reproduz os passos pedidos do roteiro com o emissor do
+    roteiro (`_play`); essas decisões são do roteiro, não do teclado.
+    """
+    source = (ROOT / HUMAN_SCRIPTS[1]).read_text()
+    tree = ast.parse(source)
     bindings = _script_bindings(tree)
     calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
              and _resolved(node.func, bindings) == TICKET + ".gate.issue"]
     assert [ast.unparse(call.args[0]) for call in calls] == ["Action.EXECUTE"]
     assert not any(isinstance(node, ast.Attribute) and node.attr in (
         "ARM", "DISARM", "DISCARD", "RESUME", "CANCEL_ORDER") for node in ast.walk(tree))
+    names = [node.id for node in ast.walk(tree) if isinstance(node, ast.Name)]
+    assert names.count("issue") == 1 and isinstance(calls[0].func, ast.Name)
+    assert "getattr" not in names and "gate" not in names and "__import__" not in names
+    uses = [node for node in ast.walk(tree) if isinstance(node, ast.Name) and node.id == "Action"]
+    parents = {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    assert len(uses) == 1 and isinstance(parents[id(uses[0])], ast.Attribute)
+    assert not any(isinstance(node, ast.Name) and node.id == "Action"
+                   and isinstance(node.ctx, ast.Store) for node in ast.walk(tree))
+    defined = [node.name for node in ast.walk(tree)
+               if isinstance(node, (ast.ClassDef, ast.FunctionDef))]
+    imported = [alias.asname or alias.name for node in ast.walk(tree)
+                if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names]
+    assert "Action" not in defined and "issue" not in defined
+    assert imported.count("Action") == 1 and imported.count("issue") == 1
+    assert "_act" not in imported and "_act" not in source
     module = ast.parse((ROOT / "backend/derivatives/ticket/terminal.py").read_text())
     assert not any(isinstance(node, ast.Attribute) and node.attr in (
         "arm", "disarm", "discard", "resume", "cancel", "pause", "reconcile", "open",
         "external") for node in ast.walk(module))
-
+    assert not any(isinstance(node, ast.Name) and node.id in ("getattr", "__import__")
+                   for node in ast.walk(module))
