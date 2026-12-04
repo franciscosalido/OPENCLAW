@@ -295,3 +295,38 @@ def test_terminal_has_no_side_door_to_a_decision(path: str) -> None:
         assert not attrs & ENGINE_DECISIONS
     else:
         assert attrs & ENGINE_DECISIONS == {"confirm", "edit"}
+
+
+def test_backend_never_imports_scripts() -> None:
+    """Regra de camada: nenhum módulo de `backend/` importa de `scripts/`."""
+    offenders = []
+    for path in sorted((ROOT / "backend").rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = [alias.name for alias in node.names] if isinstance(node, ast.Import) else (
+                [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+            if any(name == "scripts" or name.startswith("scripts.") for name in names):
+                offenders.append(str(path.relative_to(ROOT)))
+    assert offenders == []
+
+
+def test_terminal_script_replays_only_the_script_it_read() -> None:
+    """No terminal, `_play` é chamado uma vez, com o roteiro que `_read` devolveu do arquivo."""
+    tree = ast.parse((ROOT / HUMAN_SCRIPTS[1]).read_text())
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
+    plays = [call for call in calls if isinstance(call.func, ast.Name) and call.func.id == "_play"]
+    reads = [call for call in calls if isinstance(call.func, ast.Name) and call.func.id == "_read"]
+    names = [node.id for node in ast.walk(tree) if isinstance(node, ast.Name)]
+    assert len(plays) == 1 and len(reads) == 1 and names.count("_play") == 1
+    assert names.count("_read") == 1
+    assert [ast.unparse(arg) for arg in plays[0].args] == ["session", "script", "args.passos"]
+    assert ast.unparse(reads[0].args[0]) == "args.roteiro" and len(reads[0].args) == 1
+    stores = [node for node in ast.walk(tree) if isinstance(node, (ast.Assign, ast.AnnAssign))
+              for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+              if any(isinstance(name, ast.Name) and name.id == "script"
+                     for name in ast.walk(target))]
+    assert len(stores) == 1 and stores[0].value is reads[0]
+    assert not any(isinstance(node, (ast.NamedExpr, ast.For, ast.With, ast.arg))
+                   and "script" in {name.id for name in ast.walk(node)
+                                    if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store)}
+                   for node in ast.walk(tree))
+    assert not any(isinstance(node, ast.arg) and node.arg == "script" for node in ast.walk(tree))

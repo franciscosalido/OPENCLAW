@@ -31,6 +31,25 @@ HEAD = "T1 · {} · versão {} · resumo {} · 25/11/2026 14:00:{} UTC · {}"
 OPEN = HEAD.format("Proposta", 1, V1, "02", "Pode confirmar")
 EDITED = "Alteração aceita: versão nova; a confirmação anterior não vale."
 UNSENT = "Nada foi enviado ao motor."
+BUY, SELL = "Compra BOVAA1500", "Venda BOVAA1550"
+SENT, HALF, BOTH = "aberta", "totalmente executada; T1:BOVAA1550:1, Ordem aberta", (
+    "totalmente executada; T1:BOVAA1550:1, Ordem totalmente executada")
+
+
+def leg(name: str, signed: int, done: int, live: int, rest: int, average: str = "—") -> str:
+    """Linha de execução de uma perna, como o terminal a diz."""
+    return (f"{name}: assinada {signed} · executada {done} · aberta {live} · restante {rest} "
+            f"· preço médio {average}")
+
+
+def orders(text: str, first: str = "T1:BOVAA1500:1") -> str:
+    """Linha das ordens; o texto começa no rótulo da primeira."""
+    return f"Ordens: {first}, Ordem {text}."
+
+
+START = [leg(BUY, 100, 0, 100, 0), leg(SELL, 100, 0, 0, 100), orders(SENT)]
+MIDDLE = [leg(BUY, 100, 100, 0, 0, "4,2000"), leg(SELL, 100, 0, 100, 0), orders(HALF)]
+END = [leg(BUY, 100, 100, 0, 0, "4,2000"), leg(SELL, 100, 100, 0, 0, "2,1000"), orders(BOTH)]
 
 
 class Desk:
@@ -101,13 +120,13 @@ def test_tm1_old_confirmation_is_refused_and_the_exact_version_goes_through(
         f"Você confirmou a versão 1; a boleta está na versão 3 (resumo {V1}).",
         HEAD.format("Proposta", 3, V1, "02", "Pode confirmar"),
         f"Confirmada a versão 3 (resumo {V1}).",
-        HEAD.format("Em execução", 3, V1, "02", busy),
+        HEAD.format("Em execução", 3, V1, "02", busy), *START,
         "Fita no evento 3.",
-        HEAD.format("Em execução", 3, V1, "04", busy),
+        HEAD.format("Em execução", 3, V1, "04", busy), *MIDDLE,
         "Fita no evento 4.",
-        HEAD.format("Concluída", 3, V1, "05", done),
+        HEAD.format("Concluída", 3, V1, "05", done), *END,
         "A fita acabou.",
-        HEAD.format("Concluída", 3, V1, "05", done),
+        HEAD.format("Concluída", 3, V1, "05", done), *END,
     ]
     page = tela.read_text(encoding="utf-8")
     assert 'data-campo="avanco" class="avanco">Não se aplica: Concluída<' in page
@@ -150,9 +169,9 @@ def test_tm2_nothing_is_sent_until_the_engine_accepts_the_typed_version() -> Non
             decision["action"]) == ("terminal-2", 2, V2, "EXECUTE")
     assert desk.type(f"confirmar 2 {V2}", "alterar BOVAA1500 preco 4.20") == [
         "Recusada pelo motor: estado incompatível.",
-        HEAD.format("Em execução", 2, V2, "02", "Não se aplica: Em execução"),
+        HEAD.format("Em execução", 2, V2, "02", "Não se aplica: Em execução"), *START,
         "Alteração recusada: estado incompatível.",
-        HEAD.format("Em execução", 2, V2, "02", "Não se aplica: Em execução")]
+        HEAD.format("Em execução", 2, V2, "02", "Não se aplica: Em execução"), *START]
     assert desk.decided == [(1, 1), (2, 2), (2, 3)] and list(engine.orders) == ["T1:BOVAA1500:1"]
 
 
@@ -192,8 +211,8 @@ def test_tm4_tape_only_moves_forward_and_the_clock_follows_it() -> None:
         "A fita acabou.", HEAD.format("Proposta", 1, V1, "05", "Pode confirmar")]
     assert [view.instante.second for view in desk.drawn] == [2, 4, 5, 5]
     late = Desk()
-    assert late.type(f"confirmar 000000001 {V1}", "avancar", "avancar")[-1] == HEAD.format(
-        "Concluída", 1, V1, "05", "Não se aplica: Concluída")
+    assert late.type(f"confirmar 000000001 {V1}", "avancar", "avancar")[-4:] == [HEAD.format(
+        "Concluída", 1, V1, "05", "Não se aplica: Concluída"), *END]
     assert [leg.executed for leg in late.session.engine("T1").legs()] == [100, 100]
 
 
@@ -212,7 +231,8 @@ def test_tm5_market_and_verification_warnings_are_said_before_the_prompt() -> No
     assert stale.type("confirmar 1 bc6c74993ec7") == [
         "Confirmada a versão 1 (resumo bc6c74993ec7).",
         "T1 · Em execução · versão 1 · resumo bc6c74993ec7 · 25/11/2026 14:00:20 UTC · "
-        "Não se aplica: Em execução", caution]
+        "Não se aplica: Em execução", caution, leg("Compra BOVAM1450", 200, 0, 200, 0),
+        leg("Venda BOVAM1500", 200, 0, 0, 200), orders(SENT, "T1:BOVAM1450:1")]
     assert stale.said[2] == caution
     loose = Desk("bova_descoberta")
     check = ("Cuidado: venda sem cobertura rastreada de BOVAA1600. O QUIMERA não confirma a "
@@ -220,10 +240,12 @@ def test_tm5_market_and_verification_warnings_are_said_before_the_prompt() -> No
     assert loose.type("confirmar 1 60ae9ceaae85", "avancar") == [
         "Confirmada a versão 1 (resumo 60ae9ceaae85).",
         "T1 · Em execução · versão 1 · resumo 60ae9ceaae85 · 25/11/2026 14:00:02 UTC · "
-        "Não se aplica: Em execução", check,
+        "Não se aplica: Em execução", check, leg("Venda BOVAA1600", 100, 0, 100, 0),
+        orders(SENT, "T1:BOVAA1600:1"),
         "Fita no evento 3.",
         "T1 · Concluída · versão 1 · resumo 60ae9ceaae85 · 25/11/2026 14:00:04 UTC · "
-        "Não se aplica: Concluída", check]
+        "Não se aplica: Concluída", check, leg("Venda BOVAA1600", 100, 100, 0, 0, "0,9500"),
+        orders("totalmente executada", "T1:BOVAA1600:1")]
     assert loose.said[2] == check
     calm = Desk()
     assert calm.type() == [] and calm.said == [HELP, OPEN]
@@ -517,4 +539,43 @@ def test_tm17_only_execute_decisions_reach_the_engine_whatever_is_typed(
     code, said, _ = play(tmp_path, "bova_calmo", 2, "14:00:02", *typed)
     assert code == 0 and reached == [("confirm", "EXECUTE")]
     assert said.count(HELP) == len(typed) - 3 + 1
-    assert said[-1] == HEAD.format("Concluída", 1, V1, "05", "Não se aplica: Concluída")
+    assert said[-4:] == [HEAD.format("Concluída", 1, V1, "05", "Não se aplica: Concluída"),
+                         *END]
+
+
+PARTIAL = "43bcfec16c15"
+P_BUY = leg(BUY, 200, 200, 0, 0, "4,2000")
+P_ORDERS = "totalmente executada; T1:BOVAA1550:1, Ordem "
+
+
+def test_tm18_execution_is_said_leg_by_leg_only_after_confirmation(tmp_path: Path) -> None:
+    """Depois de confirmar, cada estado diz assinada, executada, aberta e restante por perna."""
+    head = "T1 · {} · versão 1 · resumo 43bcfec16c15 · 25/11/2026 14:00:{} UTC · Não se aplica: {}"
+    busy = [head.format("Em execução", clock, "Em execução") for clock in ("02", "04", "05", "07")]
+    half = [P_BUY, leg(SELL, 200, 100, 100, 0, "2,1000"), orders(P_ORDERS + "parcialmente executada")]
+    code, said, _ = play(tmp_path, "bova_parcial", 2, "14:00:02", f"confirmar 1 {PARTIAL}",
+                         "avancar", "avancar", "avancar")
+    assert code == 0 and said == [
+        HELP, "T1 · Proposta · versão 1 · resumo 43bcfec16c15 · 25/11/2026 14:00:02 UTC · "
+        "Pode confirmar", f"Confirmada a versão 1 (resumo {PARTIAL}).",
+        busy[0], leg(BUY, 200, 0, 200, 0), leg(SELL, 200, 0, 0, 200), orders(SENT),
+        "Fita no evento 3.",
+        busy[1], P_BUY, leg(SELL, 200, 0, 200, 0), orders(P_ORDERS + "aberta"),
+        "Fita no evento 4.",
+        busy[2], "Mercado para esta boleta: Cautela: pouca profundidade", *half,
+        "Fita no evento 5.", busy[3], *half]
+    stopped = tmp_path / "parada"
+    stopped.mkdir()
+    code, said, tela = play(stopped, "bova_parcial", 7, "14:00:11", "confirmar 1 " + PARTIAL,
+                            steps=3)
+    label = "Parada · montagem parcial"
+    state = [head.format(label, "11", label), P_BUY, leg(SELL, 200, 100, 0, 100, "2,1000"),
+             orders(P_ORDERS + "cancelada")]
+    assert code == 0 and said == [HELP, *state, "Recusada pelo motor: estado incompatível.",
+                                  *state]
+    page = tela.read_text(encoding="utf-8")
+    assert '<td data-campo="pernas.1.execucao.restante" class="num">100</td>' in page
+    assert "T1:BOVAA1550:1, Ordem cancelada." in page
+    calm = Desk()
+    assert calm.type("alterar limite 205") and calm.said[1] == OPEN
+    assert not any(line.startswith(("Compra", "Venda", "Ordens")) for line in calm.said)
