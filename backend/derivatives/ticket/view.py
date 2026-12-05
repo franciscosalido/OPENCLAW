@@ -6,14 +6,14 @@ from decimal import (
 )
 from enum import StrEnum
 from fractions import Fraction
-from typing import Annotated, Final, Literal
+from typing import Annotated, Final, Literal, Self
 
-from pydantic import BeforeValidator
+from pydantic import BeforeValidator, model_validator
 
 from backend.derivatives.pricing.expiry_payoff import (
     ExpiryLeg, PayoffRefusal, expiry_profile, expiry_result,
 )
-from backend.derivatives.ticket.engine import CONFIRMABLE, Reading
+from backend.derivatives.ticket.engine import CONFIRMABLE, LegProgress, Reading
 from backend.derivatives.ticket.guards import STALE_QUOTE as STALE_QUOTE
 from backend.derivatives.ticket.guards import BookSnapshot, GuardResult
 from backend.derivatives.ticket.models import (
@@ -21,12 +21,14 @@ from backend.derivatives.ticket.models import (
 )
 from backend.derivatives.ticket.replay import Phase
 from backend.derivatives.ticket.session import ReplaySession
-from backend.derivatives.ticket.state import TicketState
+from backend.derivatives.ticket.state import ORDER_LABELS_PT, OrderState, TicketState
 
-VIEW_FORMAT: Final = 3
+VIEW_FORMAT: Final = 4
 NOTICE = "SIMULADO — dados sintéticos em replay; nenhuma ordem real."
 SIDE_LABELS_PT = {Side.BUY: "Compra", Side.SELL: "Venda"}
 _CENT = Decimal("0.01")
+_SIGNED = (TicketState.CONFIRMED, TicketState.WORKING, TicketState.COMPLETED,
+           TicketState.STOPPED, TicketState.UNCERTAIN)
 _MAX_ADJUSTED = 15
 _EXACT = Context(prec=MAX_PREC, Emin=MIN_EMIN, Emax=MAX_EMAX, rounding=ROUND_HALF_EVEN,
                  capitals=1, clamp=0, flags=[], traps=[InvalidOperation, DivisionByZero, Overflow])
@@ -80,8 +82,39 @@ class QuoteView(_Frozen):
     idade_s: float
 
 
+class ExecutionView(_Frozen):
+    """Quantidades da perna na versão confirmada, como o motor as conta.
+
+    `restante` é o que não foi executado nem está em ordem aberta: ainda não enviado, ou
+    encerrado sem execução. As ordens da boleta dizem qual dos dois.
+    """
+
+    assinada: int
+    executada: int
+    aberta: int
+    restante: int
+    preco_medio: Decimal | None
+
+    @model_validator(mode="after")
+    def _adds_up(self) -> Self:
+        parts = (self.executada, self.aberta, self.restante)
+        if min(parts) < 0 or self.assinada <= 0 or sum(parts) != self.assinada:
+            raise ValueError("quantidades da execução não fecham com a assinada")
+        if (self.preco_medio is None) != (self.executada == 0):
+            raise ValueError("preço médio existe se, e só se, houve execução")
+        return self
+
+
+class OrderView(_Frozen):
+    """Ordem da boleta, com o estado e o rótulo que o motor dá."""
+
+    ordem: str
+    estado: OrderState
+    rotulo: str
+
+
 class LegView(_Frozen):
-    """Perna assinada, declaração de venda, identidade da série, cotação e guarda próprias."""
+    """Perna assinada, declaração de venda, identidade da série, cotação, guarda e execução."""
 
     serie: str
     lado: Side
@@ -97,6 +130,7 @@ class LegView(_Frozen):
     vencimento: date
     cotacao: QuoteView | None
     guarda: GuardView
+    execucao: ExecutionView | None
 
 
 class CostView(_Frozen):
@@ -154,7 +188,7 @@ class AdvanceView(_Frozen):
 class TicketView(_Frozen):
     """Modelo de tela versionado de uma boleta em replay."""
 
-    formato: Annotated[Literal[3], BeforeValidator(_integer_only)]
+    formato: Annotated[Literal[4], BeforeValidator(_integer_only)]
     aviso: str
     ambiente: Environment
     boleta: str
@@ -170,6 +204,7 @@ class TicketView(_Frozen):
     validade_ordens: Instant
     limite_idade_s: float
     pernas: tuple[LegView, ...]
+    ordens: tuple[OrderView, ...]
     preco_unidade: UnitPriceView | None
     preco_unidade_indisponivel: str | None
     custo: CostView
@@ -191,6 +226,14 @@ def _quote(snapshot: BookSnapshot | None, now: datetime) -> QuoteView | None:
     return QuoteView(compra=snapshot.bid, compra_qtd=snapshot.bid_size, venda=snapshot.ask,
                      venda_qtd=snapshot.ask_size, meio=middle, fase=snapshot.phase,
                      instante=snapshot.ts, idade_s=(now - snapshot.ts).total_seconds())
+
+
+def _execution(done: LegProgress | None) -> ExecutionView | None:
+    if done is None:
+        return None
+    return ExecutionView(assinada=done.signed, executada=done.executed, aberta=done.live,
+                         restante=done.signed - done.executed - done.live,
+                         preco_medio=done.average)
 
 
 def _unit_price(legs: tuple[LegView, ...],
@@ -263,6 +306,7 @@ def ticket_view(session: ReplaySession, ticket: str, now: datetime) -> TicketVie
     preview = engine.preview
     assert preview is not None
     rows = {row.symbol: row for row in reading.position.holdings}
+    progress = engine.legs() if engine.state in _SIGNED else (None,) * len(preview.legs)
     legs = tuple(
         LegView(serie=leg.symbol, lado=leg.side, lado_rotulo=SIDE_LABELS_PT[leg.side],
                 sem_cobertura_rastreada=leg.symbol in preview.untracked_sales,
@@ -270,8 +314,11 @@ def ticket_view(session: ReplaySession, ticket: str, now: datetime) -> TicketVie
                 ativo=rows[leg.symbol].underlying, tipo=rows[leg.symbol].kind,
                 modalidade=rows[leg.symbol].style,
                 strike=rows[leg.symbol].strike, vencimento=rows[leg.symbol].expiry,
-                cotacao=_quote(quote, now), guarda=_guard(guard))
-        for leg, quote, guard in zip(preview.legs, reading.quotes, reading.guards, strict=True))
+                cotacao=_quote(quote, now), guarda=_guard(guard), execucao=_execution(done))
+        for leg, quote, guard, done in zip(preview.legs, reading.quotes, reading.guards,
+                                           progress, strict=True))
+    orders = tuple(OrderView(ordem=name, estado=state, rotulo=ORDER_LABELS_PT[state])
+                   for name, state in engine.orders.items())
     net = preview.net_limit
     nature = Nature.DEBIT if net > 0 else Nature.CREDIT if net < 0 else Nature.ZERO
     profile, unavailable = _expiry(preview, reading)
@@ -290,6 +337,7 @@ def ticket_view(session: ReplaySession, ticket: str, now: datetime) -> TicketVie
         instante=now, estado=engine.state, rotulo=engine.label, pausada=engine.paused,
         versao=preview.version, resumo=preview.digest, foto_cotacao=preview.quote_snapshot_id,
         prazo_envio=preview.send_deadline, validade_ordens=preview.order_validity, pernas=legs,
+        ordens=orders,
         custo=CostView(liquido_assinado=net, natureza=nature, bruto_teto=preview.gross_cap),
         risco=RiskView(exposicao_montagem=preview.partial_exposure, vencimento=profile,
                        vencimento_indisponivel=unavailable),

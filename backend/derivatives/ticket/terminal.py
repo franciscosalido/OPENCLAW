@@ -12,7 +12,9 @@ from backend.derivatives.ticket.gate import DecisionRefusal, HumanDecision
 from backend.derivatives.ticket.guards import DeadlineRefusal
 from backend.derivatives.ticket.models import EditableField, FieldRef, Preview
 from backend.derivatives.ticket.replay import ReplayEvent
-from backend.derivatives.ticket.screen import clock, guard_text, status_text, verification_text
+from backend.derivatives.ticket.screen import (
+    clock, execution_lines, guard_text, status_text, verification_text,
+)
 from backend.derivatives.ticket.sequencing import SequenceRefusal
 from backend.derivatives.ticket.session import ReplaySession
 from backend.derivatives.ticket.state import Event
@@ -69,6 +71,8 @@ class Terminal:
             self._say(f"Mercado para esta boleta: {guard_text(view.mercado)}")
         if warning := verification_text(view):
             self._say(warning)
+        for line in execution_lines(view):
+            self._say(line)
         self._draw(view)
 
     def _confirm(self, number: str, token: str) -> None:

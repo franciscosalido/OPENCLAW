@@ -15,6 +15,7 @@ from tests.unit.derivatives.ticket.test_view import REFUSALS, answers, official
 
 SESSIONS = ("bova_calmo", "bova_vencida", "bova_adverso")
 DECLARED = "bova_descoberta"
+PARTIAL = "bova_parcial"
 GABARITO = FIXTURES / "bova.gabarito.json"
 GABARITO_SHA = "a3d18f62cb7a67b6d4962d75c03e76289baae1fcdbab8e71866ec1c76966f48a"
 FILES_SHA = {
@@ -34,6 +35,10 @@ FILES_SHA = {
         "7b1a621e0859763d1ceba031c36cabde66de54f749c547d391bdb70aa27d134d",
     "bova_descoberta.roteiro.json":
         "ab5c651f4f9cff9b7b6c774ef755ea2ac4f08ee1503ba19b684bb31f2d9157de",
+    "bova_parcial.replay.json":
+        "8c81ef4d984b812fc15afbe2e26c4747819d3125f83a59533e0ff1729540fcc2",
+    "bova_parcial.roteiro.json":
+        "f1d86899741f6ea0b4772a4435458eac632eaacce6fb649fe4d1d2c501e50a9c",
 }
 QUESTIONS = [
     "O que a boleta compra e o que vende, em que quantidade e a que preço-limite?",
@@ -98,7 +103,7 @@ def series_code(underlying: str, kind: str, expiry: date, strike: D) -> str:
     return f"{underlying[:4]}{chr(base + expiry.month - 1)}{int(strike * 10)}"
 
 
-@pytest.mark.parametrize("name", (*SESSIONS, DECLARED))
+@pytest.mark.parametrize("name", (*SESSIONS, DECLARED, PARTIAL))
 def test_b1_fixtures_are_coherent_b3_like_synthetic_data(name: str) -> None:
     """Série, vencimento, lote, passo de preço e pregão coerentes com o contrato da B3."""
     script = _read(FIXTURES / f"{name}.roteiro.json")
@@ -241,10 +246,13 @@ RUNS = {
     "bova_descoberta": ("COMPLETED", "Concluída", [100], ["0.9500"],
                         ("95.00", "95.00", "95.00"), 6,
                         "13894d37d56bbb0068f22db6b7aae402a53d778a7ff13cc5335480df4eeba8cf", []),
+    "bova_parcial": ("STOPPED", "Parada · montagem parcial", [200, 100], ["4.2000", "2.1000"],
+                     ("1260.00", "1050.00", "1050.00"), 10,
+                     "da9f9a2ce298daa9d7c0099f424284b5812aab651275557b1f502b467bbc6883", []),
 }
 
 
-@pytest.mark.parametrize("name", (*SESSIONS, DECLARED))
+@pytest.mark.parametrize("name", (*SESSIONS, DECLARED, PARTIAL))
 def test_b7_script_runs_each_session_to_a_pinned_receipt(name: str, tmp_path: Path) -> None:
     """O script oficial executa o roteiro inteiro; estado, execução e âncora são literais."""
     out = tmp_path / "out"
@@ -303,3 +311,39 @@ def test_b9_declared_session_is_signed_sent_alone_and_read_by_the_view(tmp_path:
     assert (risk["vencimento"]["pior_resultado"], risk["vencimento"]["perda_ilimitada"],
             risk["vencimento"]["melhor_resultado"], risk["vencimento"]["equilibrios"],
             risk["vencimento"]["inclinacao_final"]) == (None, True, "95.00", ["160.95"], "-100.00")
+
+
+HALF_WAY = [
+    (1, 2, "14:00:02", "Proposta", None, None, []),
+    (2, 2, "14:00:03", "Em execução", (200, 0, 200, 0, None), (200, 0, 0, 200, None),
+     ["Ordem aberta"]),
+    (2, 3, "14:00:04", "Em execução", (200, 200, 0, 0, "4.2000"), (200, 0, 200, 0, None),
+     ["Ordem totalmente executada", "Ordem aberta"]),
+    (2, 4, "14:00:06", "Em execução", (200, 200, 0, 0, "4.2000"), (200, 100, 100, 0, "2.1000"),
+     ["Ordem totalmente executada", "Ordem parcialmente executada"]),
+    (3, 6, "14:00:09", "Em execução", (200, 200, 0, 0, "4.2000"), (200, 100, 100, 0, "2.1000"),
+     ["Ordem totalmente executada", "Cancelamento solicitado"]),
+    (3, 7, "14:00:11", "Parada · montagem parcial", (200, 200, 0, 0, "4.2000"),
+     (200, 100, 0, 100, "2.1000"), ["Ordem totalmente executada", "Ordem cancelada"]),
+    (3, 8, "14:00:12", "Parada · montagem parcial", (200, 200, 0, 0, "4.2000"),
+     (200, 100, 0, 100, "2.1000"), ["Ordem totalmente executada", "Ordem cancelada"]),
+]
+Row = tuple[int, int, int, int, str | None] | None
+
+
+@pytest.mark.parametrize(("steps", "seq", "clock", "label", "buy", "sell", "labels"), HALF_WAY)
+def test_b10_partial_session_shows_bought_half_sold_and_the_cancelled_rest(
+    steps: int, seq: int, clock: str, label: str, buy: Row, sell: Row, labels: list[str],
+) -> None:
+    """Compra executada, venda pela metade e o resto cancelado: três quantidades distintas."""
+    data = shot(PARTIAL, steps, seq, clock)
+    assert (data["formato"], data["rotulo"], data["versao"]) == (4, label, 1)
+    legs = data["pernas"]
+    assert isinstance(legs, list) and [leg["serie"] for leg in legs] == ["BOVAA1500", "BOVAA1550"]
+    seen = [None if leg["execucao"] is None else tuple(leg["execucao"].values()) for leg in legs]
+    assert seen == [buy, sell]
+    orders = data["ordens"]
+    assert isinstance(orders, list) and [order["rotulo"] for order in orders] == labels
+    assert [order["ordem"] for order in orders] == ["T1:BOVAA1500:1", "T1:BOVAA1550:1"][
+        :len(labels)]
+    assert str(data["resumo"]).startswith("43bcfec16c15")

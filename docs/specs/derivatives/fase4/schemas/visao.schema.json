@@ -92,6 +92,48 @@
       "title": "Environment",
       "type": "string"
     },
+    "ExecutionView": {
+      "additionalProperties": false,
+      "description": "Quantidades da perna na versão confirmada, como o motor as conta.\n\n`restante` é o que não foi executado nem está em ordem aberta: ainda não enviado, ou\nencerrado sem execução. As ordens da boleta dizem qual dos dois.",
+      "properties": {
+        "aberta": {
+          "title": "Aberta",
+          "type": "integer"
+        },
+        "assinada": {
+          "title": "Assinada",
+          "type": "integer"
+        },
+        "executada": {
+          "title": "Executada",
+          "type": "integer"
+        },
+        "preco_medio": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Preco Medio"
+        },
+        "restante": {
+          "title": "Restante",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "assinada",
+        "executada",
+        "aberta",
+        "restante",
+        "preco_medio"
+      ],
+      "title": "ExecutionView",
+      "type": "object"
+    },
     "ExpiryView": {
       "additionalProperties": false,
       "description": "Extremos, equilíbrios e quebras do resultado no vencimento, aos preços-limite.",
@@ -191,7 +233,7 @@
     },
     "LegView": {
       "additionalProperties": false,
-      "description": "Perna assinada, declaração de venda, identidade da série, cotação e guarda próprias.",
+      "description": "Perna assinada, declaração de venda, identidade da série, cotação, guarda e execução.",
       "properties": {
         "ativo": {
           "title": "Ativo",
@@ -201,6 +243,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/QuoteView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "execucao": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionView"
             },
             {
               "type": "null"
@@ -286,7 +338,8 @@
         "strike",
         "vencimento",
         "cotacao",
-        "guarda"
+        "guarda",
+        "execucao"
       ],
       "title": "LegView",
       "type": "object"
@@ -300,6 +353,46 @@
       ],
       "title": "Nature",
       "type": "string"
+    },
+    "OrderState": {
+      "description": "Estado de uma ordem conforme eventos do simulador da venue.",
+      "enum": [
+        "PENDING_SEND",
+        "LIVE",
+        "PARTIAL",
+        "FILLED",
+        "CANCEL_REQUESTED",
+        "CANCELLED",
+        "EXPIRED",
+        "REJECTED",
+        "UNCERTAIN"
+      ],
+      "title": "OrderState",
+      "type": "string"
+    },
+    "OrderView": {
+      "additionalProperties": false,
+      "description": "Ordem da boleta, com o estado e o rótulo que o motor dá.",
+      "properties": {
+        "estado": {
+          "$ref": "#/$defs/OrderState"
+        },
+        "ordem": {
+          "title": "Ordem",
+          "type": "string"
+        },
+        "rotulo": {
+          "title": "Rotulo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ordem",
+        "estado",
+        "rotulo"
+      ],
+      "title": "OrderView",
+      "type": "object"
     },
     "Phase": {
       "enum": [
@@ -511,7 +604,7 @@
       "$ref": "#/$defs/TicketState"
     },
     "formato": {
-      "const": 3,
+      "const": 4,
       "title": "Formato",
       "type": "integer"
     },
@@ -530,6 +623,13 @@
     },
     "mercado": {
       "$ref": "#/$defs/GuardView"
+    },
+    "ordens": {
+      "items": {
+        "$ref": "#/$defs/OrderView"
+      },
+      "title": "Ordens",
+      "type": "array"
     },
     "pausada": {
       "title": "Pausada",
@@ -606,6 +706,7 @@
     "validade_ordens",
     "limite_idade_s",
     "pernas",
+    "ordens",
     "preco_unidade",
     "preco_unidade_indisponivel",
     "custo",

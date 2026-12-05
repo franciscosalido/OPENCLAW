@@ -18,6 +18,7 @@ from backend.derivatives.ticket.receipt import dump_rows
 from backend.derivatives.ticket.replay import Replay, load_replay
 from backend.derivatives.ticket.sequencing import Position, SequenceRefusal
 from backend.derivatives.ticket.session import ReplaySession, SessionRefusal
+from backend.derivatives.ticket import view as view_module
 from backend.derivatives.ticket.view import TicketView, ticket_view
 from config.ticket_sim_config_model import load_ticket_sim_config
 from scripts.derivatives_ticket_replay import _act, _External, _Open, _read
@@ -489,11 +490,12 @@ def test_v15_json_round_trip_and_published_schema() -> None:
     assert list(data) == [
         "formato", "aviso", "ambiente", "boleta", "conta", "instante", "estado", "rotulo",
         "pausada", "versao", "resumo", "foto_cotacao", "prazo_envio", "validade_ordens",
-        "limite_idade_s", "pernas", "preco_unidade", "preco_unidade_indisponivel", "custo",
+        "limite_idade_s", "pernas", "ordens", "preco_unidade", "preco_unidade_indisponivel",
+        "custo",
         "risco", "mercado", "avanco"]
     assert (data["formato"], data["aviso"]) == (
-        3, "SIMULADO — dados sintéticos em replay; nenhuma ordem real.")
-    for change in ({"extra": 1}, {"formato": 2}, {"formato": 4}):
+        4, "SIMULADO — dados sintéticos em replay; nenhuma ordem real.")
+    for change in ({"extra": 1}, {"formato": 3}, {"formato": 5}):
         with pytest.raises(ValueError):
             TicketView.model_validate_json(json.dumps(data | change))
     schema = TicketView.model_json_schema(mode="serialization")
@@ -503,7 +505,7 @@ def test_v15_json_round_trip_and_published_schema() -> None:
     generated = (json.dumps(schema, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
     assert SCHEMA.read_bytes() == generated
     assert sha256(generated).hexdigest() == (
-        "1096befa14b30fb94e8d0eeaf4482c5ae7f2b889374b6f17d9daf961b0d1c4ed")
+        "b9dd59807f13eef2487a9b6857906d8aa6e6b8bd37d0947935c02edd0e50aa75")
 
 
 def test_v16_view_is_independent_of_the_callers_decimal_context() -> None:
@@ -520,20 +522,20 @@ def test_v16_view_is_independent_of_the_callers_decimal_context() -> None:
             assert ticket_view(session, "T1", now).model_dump_json().encode() == expected
 
 
-def test_w1_format_three_is_an_integer_and_nothing_else() -> None:
-    """O formato só aceita o inteiro 3, em Python e em JSON."""
+def test_w1_format_four_is_an_integer_and_nothing_else() -> None:
+    """O formato só aceita o inteiro 4, em Python e em JSON."""
     view = ticket_view(official("calmo", 1), "T1", at("14:00:02"))
-    assert view.formato == 3 and type(view.formato) is int
+    assert view.formato == 4 and type(view.formato) is int
     data = view.model_dump()
-    for bad in (True, 3.0, "3", 2, 4, None, D(3)):
+    for bad in (True, 4.0, "4", 3, 5, None, D(4)):
         with pytest.raises(ValueError):
             TicketView.model_validate(data | {"formato": bad})
     text = view.model_dump_json()
-    assert text.startswith('{"formato":3,')
-    for bad_json in ("true", "3.0", '"3"', "2", "4", "null", "3e0"):
+    assert text.startswith('{"formato":4,')
+    for bad_json in ("true", "4.0", '"4"', "3", "5", "null", "4e0"):
         with pytest.raises(ValueError):
             TicketView.model_validate_json(
-                text.replace('"formato":3,', f'"formato":{bad_json},', 1))
+                text.replace('"formato":4,', f'"formato":{bad_json},', 1))
 
 
 def test_w2_environment_and_age_limit_come_from_the_engine() -> None:
@@ -761,3 +763,76 @@ def test_w10_declared_sale_is_marked_leg_by_leg_and_shows_its_expiry_risk() -> N
         assert risk.vencimento is not None and risk.exposicao_montagem == 0
         assert (risk.vencimento.pior_resultado, risk.vencimento.perda_ilimitada,
                 risk.vencimento.melhor_resultado) == (worst, unlimited, D("9.50"))
+
+
+EXECUTION = [
+    ("calmo", 1, "T1", "DRAFT", None, []),
+    ("calmo", 2, "T1", "ARMED", None, []),
+    ("calmo", 3, "T1", "WORKING", [(10, 0, 10, 0, None), (10, 0, 0, 10, None)],
+     [("T1:A:1", "LIVE", "Ordem aberta")]),
+    ("calmo", 5, "T1", "WORKING", [(10, 10, 0, 0, "1.0000"), (10, 0, 10, 0, None)],
+     [("T1:A:1", "FILLED", "Ordem totalmente executada"), ("T1:B:1", "LIVE", "Ordem aberta")]),
+    ("leilao", 2, "T1", "DRAFT", None, []),
+    ("leilao", 4, "T1", "WORKING", [(10, 3, 7, 0, "1.0000"), (10, 3, 0, 7, "1.5000")],
+     [("T1:A:1", "CANCEL_REQUESTED", "Cancelamento solicitado"),
+      ("T1:B:1", "FILLED", "Ordem totalmente executada")]),
+    ("rapido", 3, "T1", "UNCERTAIN", [(10, 0, 0, 10, None), (10, 0, 10, 0, None)],
+     [("T1:B:1", "UNCERTAIN", "Ordem em estado incerto")]),
+    ("rapido", 3, "T2", "DRAFT", None, []),
+    ("rapido", 7, "T1", "WORKING", [(10, 0, 4, 6, None), (10, 4, 6, 0, "1.5000")],
+     [("T1:B:1", "PARTIAL", "Ordem parcialmente executada"), ("T1:A:1", "LIVE", "Ordem aberta")]),
+    ("rapido", 9, "T1", "STOPPED", [(10, 4, 0, 6, "1.0000"), (10, 4, 0, 6, "1.5000")],
+     [("T1:B:1", "CANCELLED", "Ordem cancelada"),
+      ("T1:A:1", "FILLED", "Ordem totalmente executada")]),
+]
+
+
+@pytest.mark.parametrize(("name", "steps", "ticket", "state", "legs", "orders"), EXECUTION)
+def test_w11_execution_per_leg_exists_only_for_a_confirmed_version(
+    name: str, steps: int, ticket: str, state: str,
+    legs: list[tuple[int, int, int, int, str | None]] | None,
+    orders: list[tuple[str, str, str]],
+) -> None:
+    """Assinada, executada, aberta e restante vêm do motor; antes de confirmar não há execução."""
+    session = official(name, steps)
+    step = _read(FIXTURES / f"{name}.roteiro.json").steps[steps - 1]
+    view = ticket_view(session, ticket, step.at)
+    assert view.estado.value == state
+    seen = [None if (done := leg.execucao) is None else (
+        done.assinada, done.executada, done.aberta, done.restante,
+        None if done.preco_medio is None else str(done.preco_medio)) for leg in view.pernas]
+    assert seen == (legs if legs is not None else [None, None])
+    assert [(order.ordem, order.estado.value, order.rotulo) for order in view.ordens] == orders
+    progress = [(row.signed, row.executed, row.live) for row in session.engine(ticket).legs()]
+    if legs is not None:
+        assert progress == [done[:3] for done in legs]
+
+
+def test_w12_execution_view_must_add_up_and_carry_an_average_only_when_executed() -> None:
+    """A visão recusa quantidades que não fecham e preço médio sem execução, ou o contrário."""
+    view = ticket_view(official("calmo", 5), "T1", at("14:00:13"))
+    data = json.loads(view.model_dump_json())
+    assert list(data["pernas"][0])[-1] == "execucao" and list(data["pernas"][0]["execucao"]) == [
+        "assinada", "executada", "aberta", "restante", "preco_medio"]
+    assert data["pernas"][0]["execucao"] == {
+        "assinada": 10, "executada": 10, "aberta": 0, "restante": 0, "preco_medio": "1.0000"}
+    assert list(data["ordens"][0]) == ["ordem", "estado", "rotulo"]
+    bad = [{"assinada": 11}, {"executada": 9}, {"aberta": 1}, {"restante": 1},
+           {"executada": 11, "restante": -1}, {"preco_medio": None},
+           {"assinada": 0, "executada": 0, "preco_medio": None},
+           {"executada": 0, "restante": 10}, {"extra": 1}]
+    for change in bad:
+        broken = json.loads(view.model_dump_json())
+        broken["pernas"][0]["execucao"] |= change
+        with pytest.raises(ValueError):
+            TicketView.model_validate_json(json.dumps(broken))
+    for path in (("pernas", 0, "execucao"), ("ordens",), ("ordens", 0, "rotulo")):
+        broken = json.loads(view.model_dump_json())
+        holder = broken
+        for key in path[:-1]:
+            holder = holder[key]
+        del holder[path[-1]]
+        with pytest.raises(ValueError):
+            TicketView.model_validate_json(json.dumps(broken))
+    assert view_module.ExecutionView(assinada=10, executada=0, aberta=4, restante=6,
+                         preco_medio=None).restante == 6

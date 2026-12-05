@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from backend.derivatives.ticket import screen as screen_module
 from backend.derivatives.ticket.screen import DESTINATIONS_PT, brl, num, render_ticket, seconds
 from backend.derivatives.ticket.view import TicketView, ticket_view
 from scripts.derivatives_ticket_screen import main
@@ -728,3 +729,66 @@ def test_s19_narrow_screens_stack_the_header_and_the_table_drops_the_date() -> N
     assert ".quebra{white-space:normal;min-width:9rem}" in raw
     assert "cotacao.data" not in raw and ">Data<" not in raw
     assert raw.count("25/11/2026") == 3 and raw.count("15/01/2027") == 2
+
+
+PANEL = "Execução da versão 1, por perna"
+RUNNING = [
+    (2, 2, "14:00:03", ["200", "0", "200", "0", "—"], ["200", "0", "0", "200", "—"],
+     "Ordens: T1:BOVAA1500:1, Ordem aberta."),
+    (2, 4, "14:00:06", ["200", "200", "0", "0", "4,2000"], ["200", "100", "100", "0", "2,1000"],
+     "Ordens: T1:BOVAA1500:1, Ordem totalmente executada; T1:BOVAA1550:1, Ordem parcialmente "
+     "executada."),
+    (3, 7, "14:00:11", ["200", "200", "0", "0", "4,2000"], ["200", "100", "0", "100", "2,1000"],
+     "Ordens: T1:BOVAA1500:1, Ordem totalmente executada; T1:BOVAA1550:1, Ordem cancelada."),
+]
+
+
+@pytest.mark.parametrize(("steps", "seq", "clock", "buy", "sell", "sent"), RUNNING)
+def test_s20_execution_panel_shows_each_leg_and_the_orders(
+    steps: int, seq: int, clock: str, buy: list[str], sell: list[str], sent: str,
+) -> None:
+    """Depois da confirmação, a tela mostra por perna as quatro quantidades e o preço médio."""
+    view = view_at("bova_parcial", steps, seq, f"2026-11-25T{clock}+00:00")
+    page = render_ticket(view)
+    fields = read(page)
+    names = ("assinada", "executada", "aberta", "restante", "preco_medio")
+    for index, row in enumerate((buy, sell)):
+        got = [fields.text[f"pernas.{index}.execucao.{name}"] for name in names]
+        assert got == row
+        done = view.pernas[index].execucao
+        assert done is not None and got[:4] == [str(done.assinada), str(done.executada),
+                                                str(done.aberta), str(done.restante)]
+        assert all(fields.classes[f"pernas.{index}.execucao.{name}"] == {"num"}
+                   for name in names)
+    assert fields.text["ordens"] == sent == screen_module.orders_text(view)
+    assert page.count(f"<h2>{PANEL}</h2>") == 1 and page.count(screen_module.REMAINDER) == 1
+    assert page.count(screen_module.SIGNED_ONLY) == 1
+    panel = page[page.index(f"<h2>{PANEL}</h2>"):page.index("<h2>Preço da estrutura")]
+    assert page.index('data-campo="avanco"') < page.index(PANEL)
+    assert re.findall(r"<th[^>]*>([^<]+)</th>", panel) == [
+        "Lado", "Ticker", "Assinada", "Executada", "Aberta", "Restante", "Preço médio"]
+    assert re.findall(r'<span class="lado (\w+)">(\w+)</span></td><td>(\w+)</td>', panel) == [
+        ("compra", "Compra", "BOVAA1500"), ("venda", "Venda", "BOVAA1550")]
+    lines = screen_module.execution_lines(view)
+    assert len(lines) == 3 and lines[2] == sent
+    assert lines[1] == ("Venda BOVAA1550: assinada {} · executada {} · aberta {} · restante {} "
+                        "· preço médio {}").format(*sell)
+
+
+def test_s21_no_execution_panel_before_confirmation_and_orders_none_said() -> None:
+    """Proposta, engatilhada e negada não têm painel de execução nem linhas de execução."""
+    views = [view_at(name, 1, seq, f"2026-11-25T{clock}+00:00") for name, seq, clock in BOVA]
+    views.append(ticket_view(official("calmo", 2), "T1", at("14:00:02")))
+    for view in views:
+        page = render_ticket(view)
+        assert "Execução da versão" not in page and "execucao" not in page
+        assert screen_module.REMAINDER not in page and screen_module.SIGNED_ONLY not in page and 'data-campo="ordens"' not in page
+        assert screen_module.execution_lines(view) == ()
+    waiting = ticket_view(official("rapido", 3), "T1", datetime.fromisoformat(
+        "2026-11-23T14:00:02+00:00"))
+    assert screen_module.orders_text(waiting) == "Ordens: T1:B:1, Ordem em estado incerto."
+    assert screen_module.orders_text(views[0]) == "Ordens: nenhuma enviada."
+    hostile = waiting.model_copy(update={"ordens": (waiting.ordens[0].model_copy(
+        update={"ordem": "<b>&", "rotulo": "<script>"}),)})
+    page = render_ticket(hostile)
+    assert "Ordens: &lt;b&gt;&amp;, &lt;script&gt;." in page and "<script>" not in page
