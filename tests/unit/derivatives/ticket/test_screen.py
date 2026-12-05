@@ -1,7 +1,7 @@
 """Tela estática da boleta: cada campo vem da visão, com formato e ausência literais."""
 import ast
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 import re
 from decimal import Context, Decimal as D, InvalidOperation, localcontext
 from html.parser import HTMLParser
@@ -10,7 +10,11 @@ from pathlib import Path
 import pytest
 
 from backend.derivatives.ticket import screen as screen_module
+from backend.derivatives.ticket.gate import Action, issue
+from backend.derivatives.ticket.models import EditableField, FieldRef
 from backend.derivatives.ticket.screen import DESTINATIONS_PT, brl, num, render_ticket, seconds
+from backend.derivatives.ticket.session import ReplaySession
+from backend.derivatives.ticket.state import ORDER_LABELS_PT, OrderState
 from backend.derivatives.ticket.view import TicketView, ticket_view
 from scripts.derivatives_ticket_screen import main
 from tests.unit.derivatives.ticket.test_session import FIXTURES
@@ -792,3 +796,90 @@ def test_s21_no_execution_panel_before_confirmation_and_orders_none_said() -> No
         update={"ordem": "<b>&", "rotulo": "<script>"}),)})
     page = render_ticket(hostile)
     assert "Ordens: &lt;b&gt;&amp;, &lt;script&gt;." in page and "<script>" not in page
+
+
+LINE = "{} {}: assinada {} · executada {} · aberta {} · restante {} · preço médio {}"
+CELLS = ("assinada", "executada", "aberta", "restante", "preco_medio")
+
+
+def confirmed(session: ReplaySession, clock: str) -> None:
+    """Confirma a versão atual da T1 com uma decisão de executar emitida no instante dado."""
+    engine, now = session.engine("T1"), at(clock)
+    assert engine.preview is not None
+    engine.confirm(issue(Action.EXECUTE, ticket="T1", nonce=f"n{engine.preview.version}",
+                         issued_at=now, expires_at=now + timedelta(seconds=60),
+                         preview=engine.preview), now)
+
+
+def test_s22_execution_title_names_the_confirmed_version_not_the_first() -> None:
+    """Confirmada a versão 2, o título do painel diz versão 2 (M4)."""
+    session = custom(CALM, CREDIT, net="-5.00", gross="25.00")
+    session.engine("T1").edit(FieldRef(EditableField.LIMIT_PRICE, 0), D("0.99"), at("14:00:02"))
+    confirmed(session, "14:00:02")
+    view = ticket_view(session, "T1", at("14:00:02"))
+    page = render_ticket(view)
+    assert view.versao == 2 and read(page).text["versao"] == "2"
+    assert page.count("<h2>Execução da versão 2, por perna</h2>") == 1
+    assert page.count("Execução da versão") == 1 and "versão 1, por perna" not in page
+
+
+@pytest.mark.parametrize("phase", ["CONTINUOUS", "AUCTION"])
+def test_s23_expired_order_is_called_expired_on_screen_and_terminal(phase: str) -> None:
+    """Ordem que a sessão encerra sem executar sai com o rótulo de expirada, não outro (M7)."""
+    late = [(3, "14:00:05", "A", "0.90", 50, "1.20", 50, phase),
+            (4, "21:00:00", "A", "0.90", 50, "1.20", 50, phase)]
+    session = custom([*CALM, *late], CREDIT, net="-5.00", gross="25.00")
+    confirmed(session, "14:00:02")
+    session.advance_to(3)
+    live = ticket_view(session, "T1", at("14:00:05"))
+    assert screen_module.orders_text(live) == "Ordens: T1:A:1, Ordem aberta."
+    session.advance_to(4)
+    view = ticket_view(session, "T1", at("21:00:00"))
+    label = ORDER_LABELS_PT[OrderState.EXPIRED]
+    assert label == "Ordem expirada" and len(set(ORDER_LABELS_PT.values())) == len(OrderState)
+    assert [(order.ordem, order.estado, order.rotulo) for order in view.ordens] == [
+        ("T1:A:1", OrderState.EXPIRED, label)]
+    sent = f"Ordens: T1:A:1, {label}."
+    page = render_ticket(view)
+    assert read(page).text["ordens"] == sent == screen_module.orders_text(view)
+    assert screen_module.execution_lines(view) == (
+        LINE.format("Compra", "A", 10, 0, 0, 10, "—"),
+        LINE.format("Venda", "B", 10, 0, 0, 10, "—"), sent)
+    assert "Ordem cancelada" not in page and view.rotulo == "Parada"
+
+
+def test_s24_series_name_is_escaped_inside_the_execution_panel() -> None:
+    """Nome de série com sinais de marcação sai escapado no painel de execução (M3)."""
+    view = view_at("bova_parcial", 3, 7, "2026-11-25T14:00:11+00:00")
+    hostile = view.model_copy(update={"pernas": (
+        view.pernas[0].model_copy(update={"serie": "<b>&A"}), view.pernas[1])})
+    page = render_ticket(hostile)
+    panel = page[page.index(f"<h2>{PANEL}</h2>"):page.index("<h2>Preço da estrutura")]
+    assert panel.count("<td>&lt;b&gt;&amp;A</td>") == 1 and "<td>BOVAA1550</td>" in panel
+    assert "<b>" not in page and "&A" not in page.replace("&amp;A", "")
+    assert screen_module.execution_lines(hostile)[0].startswith("Compra <b>&A: assinada 200")
+
+
+SAME_NUMBERS = [("bova_parcial", 2, 2, "2026-11-25T14:00:03"),
+                ("bova_parcial", 2, 4, "2026-11-25T14:00:06"),
+                ("bova_parcial", 3, 7, "2026-11-25T14:00:11"),
+                ("bova_calmo", 2, 4, "2026-11-25T14:00:05"),
+                ("calmo", 5, 0, "2026-11-23T14:00:13"), ("rapido", 9, 0, "2026-11-23T14:00:09")]
+
+
+@pytest.mark.parametrize(("name", "steps", "seq", "moment"), SAME_NUMBERS)
+def test_s25_terminal_lines_say_the_same_numbers_the_screen_shows(
+    name: str, steps: int, seq: int, moment: str,
+) -> None:
+    """Para a mesma visão, cada linha do terminal traz os números das células da tela (M2)."""
+    if seq:
+        view = view_at(name, steps, seq, f"{moment}+00:00")
+    else:
+        view = ticket_view(official(name, steps), "T1", datetime.fromisoformat(f"{moment}+00:00"))
+    fields, lines = read(render_ticket(view)).text, screen_module.execution_lines(view)
+    assert len(lines) == len(view.pernas) + 1 and lines[-1] == fields["ordens"]
+    for index, leg in enumerate(view.pernas):
+        shown = [fields[f"pernas.{index}.execucao.{name}"] for name in CELLS]
+        assert lines[index] == LINE.format(leg.lado_rotulo, leg.serie, *shown)
+        assert leg.execucao is not None and (shown[4] == "—") == (leg.execucao.executada == 0)
+        assert shown[4] == "—" or re.fullmatch(r"\d+,\d{4}", shown[4])
