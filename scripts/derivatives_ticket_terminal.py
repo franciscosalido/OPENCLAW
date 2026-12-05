@@ -88,8 +88,13 @@ def main(argv: list[str] | None = None, *, lines: Iterator[str] | None = None,
         return issue(Action.EXECUTE, ticket=args.boleta, nonce=f"terminal-{n}",
                      issued_at=at, expires_at=at + ttl, preview=preview)
 
-    terminal = Terminal(session, args.boleta, now, decide=decide, seq=args.avanca_ate,
-                        tape=replay.events, say=speak, draw=draw)
+    def revoke(order: str, at: datetime, n: int) -> HumanDecision:
+        """Uma decisão por comando «cancelar», presa à ordem que o humano digitou."""
+        return issue(Action.CANCEL_ORDER, ticket=args.boleta, nonce=f"terminal-{n}",
+                     issued_at=at, expires_at=at + ttl, order_id=order)
+
+    terminal = Terminal(session, args.boleta, now, decide=decide, revoke=revoke,
+                        seq=args.avanca_ate, tape=replay.events, say=speak, draw=draw)
     terminal.run(lines if lines is not None else _typed())
     return 0
 
