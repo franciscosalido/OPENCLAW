@@ -311,6 +311,16 @@ de decisão antes de dado real (M4).
   revisor, 8 derrubados). **DL4-PR05 encerrado.** O revisor retirou o achado M2 e a sugestão
   de veto: tela e terminal usam o mesmo `num`; o §6 do Adendo 1 do DL4-PR04 é sobre a
   entrada digitada. O revisor não rodou o `verifica.sh` do adendo (Mac fora do ar).
+- **L8 decidida por Francisco em 05/12/2026: (a) e (b), com sentido próprio.** (a)
+  cancelar: encerra o que está aberto e libera a tela e as reservas. (b) «pausar», nas
+  palavras dele: a boleta fica aguardando um critério (preço, spread, cotação) e ele recebe
+  um aviso quando o critério é atingido. **Leitura do planejador, a confirmar com ele:**
+  a (a) é o próximo cartão do M2 (`cancelar <ordem>` pelo teclado, decisão `CANCEL_ORDER`
+  presa à ordem; conferido no motor em `65107da`: o cancelamento confirmado libera a
+  reserva da ordem). A (b) como ele descreve **não é** o `pause`/`resume` do motor (pausa
+  sem critério, retomada por decisão, sem aviso): é o gatilho do M3 («avisa e prepara, não
+  opera»), que o motor já tem como `ARMED`/`TRIGGERED`. Fica no M3, não entra no M2. O Lab
+  não estima margem; o que o cancelamento libera são as reservas do simulador.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
   terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
 - **Depois do DL4-PR05:** parar pelo teclado (conforme a L8); depois visor de recibo. Ao
