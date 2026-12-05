@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-05 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); Adendo 1 ao DL4-PR05 (só testes) liberado em 05/12/2026, aguarda implementador; L8 (como parar no meio) e prova de uso do terminal em aberto com Francisco: nenhuma frente nova antes disso.
+**Última atualização:** 2026-12-05 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); PR #215 integrado em `65107da` (Adendo 1 ao DL4-PR05; DL4-PR05 encerrado). Fila parada à espera de Francisco: L8 (como parar no meio) e prova de uso do terminal. Nenhuma frente nova antes disso.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -306,6 +306,11 @@ de decisão antes de dado real (M4).
   tela com os mesmos números). Esperado: boleta 803; arquitetura 142; portão 11.833/16; 11
   mutantes, dos quais cinco sobrevivem na `main` de hoje e morrem com o adendo. Para o M2
   o planejador não achou mutante vivo; o S25 entra como igualdade direta.
+- **PR #215 integrado em `65107da` (05/12/2026), GO do revisor** na cabeça `9093170`
+  (cabeça = base + patch do planejador, byte a byte; portão 11.833/16; 8 mutantes do
+  revisor, 8 derrubados). **DL4-PR05 encerrado.** O revisor retirou o achado M2 e a sugestão
+  de veto: tela e terminal usam o mesmo `num`; o §6 do Adendo 1 do DL4-PR04 é sobre a
+  entrada digitada. O revisor não rodou o `verifica.sh` do adendo (Mac fora do ar).
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
   terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
 - **Depois do DL4-PR05:** parar pelo teclado (conforme a L8); depois visor de recibo. Ao
