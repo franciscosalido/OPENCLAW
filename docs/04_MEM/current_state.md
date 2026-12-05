@@ -321,6 +321,12 @@ de decisão antes de dado real (M4).
   sem critério, retomada por decisão, sem aviso): é o gatilho do M3 («avisa e prepara, não
   opera»), que o motor já tem como `ARMED`/`TRIGGERED`. Fica no M3, não entra no M2. O Lab
   não estima margem; o que o cancelamento libera são as reservas do simulador.
+- **Confirmado por Francisco em 05/12/2026:** a espera por critério com aviso fica no M3 e
+  **vale só antes de enviar, para a operação inteira**. Com uma perna já comprada ou
+  vendida, a outra é feita sem pausa: nada de espera por critério no meio da execução.
+  Não há regra nova de motor a pedir por isso. Ordem combinada: prova de uso do terminal
+  (em andamento, passo a passo no chat do planejador), depois o supercartão do
+  `cancelar <ordem>`.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
   terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
 - **Depois do DL4-PR05:** parar pelo teclado (conforme a L8); depois visor de recibo. Ao
