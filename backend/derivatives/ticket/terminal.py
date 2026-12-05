@@ -17,12 +17,13 @@ from backend.derivatives.ticket.screen import (
 )
 from backend.derivatives.ticket.sequencing import SequenceRefusal
 from backend.derivatives.ticket.session import ReplaySession
-from backend.derivatives.ticket.state import Event
+from backend.derivatives.ticket.state import ORDER_LABELS_PT, Event, OrderState
 from backend.derivatives.ticket.view import TicketView, ticket_view
 
 SHORT = 12
 HELP = ("Comandos: confirmar <versão> <resumo> | alterar <série> preco <valor> | "
-        "alterar <série> quantidade <n> | alterar limite <valor> | avancar | sair")
+        "alterar <série> quantidade <n> | alterar limite <valor> | cancelar <ordem> | "
+        "avancar | sair")
 _REFUSALS = (EngineRefusal, DecisionRefusal, SequenceRefusal, DeadlineRefusal)
 _LEG_FIELDS = {"preco": EditableField.LIMIT_PRICE, "quantidade": EditableField.QUANTITY}
 _WHOLE = re.compile(r"[0-9]{1,9}")
@@ -43,6 +44,7 @@ def _reason(exc: Exception) -> str:
 
 
 type Decide = Callable[[Preview, datetime, int], HumanDecision]
+type Revoke = Callable[[str, datetime, int], HumanDecision]
 
 
 class Terminal:
@@ -52,11 +54,12 @@ class Terminal:
     """
 
     def __init__(self, session: ReplaySession, ticket: str, now: datetime, *, decide: Decide,
-                 seq: int, tape: Sequence[ReplayEvent], say: Callable[[str], None],
-                 draw: Callable[[TicketView], None]) -> None:
+                 revoke: Revoke, seq: int, tape: Sequence[ReplayEvent],
+                 say: Callable[[str], None], draw: Callable[[TicketView], None]) -> None:
         self._session, self._ticket, self._now = session, ticket, now
-        self._decide, self._seq, self._tape = decide, seq, tape
+        self._decide, self._revoke, self._seq, self._tape = decide, revoke, seq, tape
         self._say, self._draw, self._count = say, draw, 0
+        self._pending: list[str] = []
 
     def _versions(self) -> list[Preview]:
         events = self._session.receipt(self._ticket).events
@@ -64,6 +67,14 @@ class Terminal:
 
     def show(self) -> None:
         """Diz o estado da boleta numa linha e redesenha a tela."""
+        states = self._session.engine(self._ticket).orders
+        for order in [name for name in self._pending
+                      if states[name] is not OrderState.CANCEL_REQUESTED]:
+            self._pending.remove(order)
+            self._say(f"Cancelamento confirmado: ordem {order}."
+                      if states[order] is OrderState.CANCELLED else
+                      f"O cancelamento da ordem {order} não valeu: ela está "
+                      f"«{ORDER_LABELS_PT[states[order]]}».")
         view = ticket_view(self._session, self._ticket, self._now)
         self._say(f"{view.boleta} · {view.rotulo} · versão {view.versao} · resumo "
                   f"{view.resumo[:SHORT]} · {clock(view.instante)} · {status_text(view)[0]}")
@@ -120,6 +131,23 @@ class Terminal:
             return
         self._say("Alteração aceita: versão nova; a confirmação anterior não vale.")
 
+    def _cancel(self, name: str) -> None:
+        engine = self._session.engine(self._ticket)
+        known = {order.casefold(): order for order in engine.orders}
+        if name not in known:
+            self._say("Ordem desconhecida nesta boleta. Nada foi enviado ao motor.")
+            return
+        order = known[name]
+        self._count += 1
+        decision = self._revoke(order, self._now, self._count)
+        try:
+            engine.cancel(order, decision, self._now)
+        except _REFUSALS as exc:
+            self._say(f"Recusada pelo motor: {_reason(exc)}.")
+            return
+        self._pending.append(order)
+        self._say(f"Cancelamento pedido para a ordem {order}; vale quando o simulador confirmar.")
+
     def _advance(self) -> None:
         ahead = [event for event in self._tape if event.seq > self._seq]
         if not ahead:
@@ -143,6 +171,8 @@ class Terminal:
                 self._confirm(words[1], words[2])
             elif words[0] == "alterar":
                 self._edit(words[1:])
+            elif words[0] == "cancelar" and len(words) == 2:
+                self._cancel(words[1])
             elif words == ["avancar"]:
                 self._advance()
             else:

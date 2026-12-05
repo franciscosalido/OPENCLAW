@@ -206,8 +206,9 @@ def test_script_gate_authority_is_exclusive() -> None:
                 assert _resolved(node, bindings) != TICKET + ".gate.issue", path
 
 
-def test_terminal_script_only_issues_execute_decisions() -> None:
-    """O que é digitado no terminal só vira decisão num ponto, e só para confirmar a execução.
+def test_terminal_script_only_issues_execute_and_cancel_decisions() -> None:
+    """O que é digitado no terminal só vira decisão em dois pontos: confirmar a execução e
+    cancelar uma ordem (L8, decisão de Francisco de 05/12/2026). Nenhuma outra ação.
 
     Antes de abrir, o processo reproduz os passos pedidos do roteiro com o emissor do
     roteiro (`_play`); essas decisões são do roteiro, não do teclado.
@@ -217,15 +218,19 @@ def test_terminal_script_only_issues_execute_decisions() -> None:
     bindings = _script_bindings(tree)
     calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
              and _resolved(node.func, bindings) == TICKET + ".gate.issue"]
-    assert [ast.unparse(call.args[0]) for call in calls] == ["Action.EXECUTE"]
+    assert [ast.unparse(call.args[0]) for call in calls] == [
+        "Action.EXECUTE", "Action.CANCEL_ORDER"]
+    keywords = [sorted(keyword.arg or "" for keyword in call.keywords) for call in calls]
+    shared = ["expires_at", "issued_at", "nonce", "ticket"]
+    assert keywords == [sorted([*shared, "preview"]), sorted([*shared, "order_id"])]
     assert not any(isinstance(node, ast.Attribute) and node.attr in (
-        "ARM", "DISARM", "DISCARD", "RESUME", "CANCEL_ORDER") for node in ast.walk(tree))
+        "ARM", "DISARM", "DISCARD", "RESUME") for node in ast.walk(tree))
     names = [node.id for node in ast.walk(tree) if isinstance(node, ast.Name)]
-    assert names.count("issue") == 1 and isinstance(calls[0].func, ast.Name)
+    assert names.count("issue") == 2 and all(isinstance(call.func, ast.Name) for call in calls)
     assert "getattr" not in names and "gate" not in names and "__import__" not in names
     uses = [node for node in ast.walk(tree) if isinstance(node, ast.Name) and node.id == "Action"]
     parents = {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
-    assert len(uses) == 1 and isinstance(parents[id(uses[0])], ast.Attribute)
+    assert len(uses) == 2 and all(isinstance(parents[id(use)], ast.Attribute) for use in uses)
     assert not any(isinstance(node, ast.Name) and node.id == "Action"
                    and isinstance(node.ctx, ast.Store) for node in ast.walk(tree))
     defined = [node.name for node in ast.walk(tree)
@@ -237,8 +242,11 @@ def test_terminal_script_only_issues_execute_decisions() -> None:
     assert "_act" not in imported and "_act" not in source
     module = ast.parse((ROOT / "backend/derivatives/ticket/terminal.py").read_text())
     assert not any(isinstance(node, ast.Attribute) and node.attr in (
-        "arm", "disarm", "discard", "resume", "cancel", "pause", "reconcile", "open",
-        "external") for node in ast.walk(module))
+        "arm", "disarm", "discard", "resume", "pause", "reconcile", "open", "external")
+        for node in ast.walk(module))
+    cancels = [node for node in ast.walk(module) if isinstance(node, ast.Attribute)
+               and node.attr == "cancel"]
+    assert len(cancels) == 1
     assert not any(isinstance(node, ast.Name) and node.id in ("getattr", "__import__")
                    for node in ast.walk(module))
 
@@ -290,11 +298,11 @@ def test_terminal_has_no_side_door_to_a_decision(path: str) -> None:
     typed += [node.value for node in nodes if isinstance(node, ast.TypeAlias)]
     as_type = {id(name) for root in typed if root is not None for name in ast.walk(root)}
     uses = [node for node in nodes if isinstance(node, ast.Name) and node.id == "HumanDecision"]
-    assert len(uses) == 1 and id(uses[0]) in as_type
+    assert len(uses) == 2 and all(id(use) in as_type for use in uses)
     if script:
         assert not attrs & ENGINE_DECISIONS
     else:
-        assert attrs & ENGINE_DECISIONS == {"confirm", "edit"}
+        assert attrs & ENGINE_DECISIONS == {"confirm", "edit", "cancel"}
 
 
 def test_backend_never_imports_scripts() -> None:

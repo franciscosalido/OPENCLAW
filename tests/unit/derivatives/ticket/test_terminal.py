@@ -61,10 +61,17 @@ class Desk:
         self.said: list[str] = []
         self.drawn: list[TicketView] = []
         self.decided: list[tuple[int, int]] = []
+        self.revoked: list[tuple[str, int]] = []
         now = datetime.fromisoformat(f"2026-11-25T{clock}+00:00")
         tape = load_replay(FIXTURES / f"{name}.replay.json").events
-        self.terminal = Terminal(self.session, "T1", now, decide=self.decide, seq=upto,
-                                 tape=tape, say=self.said.append, draw=self.drawn.append)
+        self.terminal = Terminal(self.session, "T1", now, decide=self.decide,
+                                 revoke=self.revoke, seq=upto, tape=tape,
+                                 say=self.said.append, draw=self.drawn.append)
+
+    def revoke(self, order: str, at: datetime, n: int) -> HumanDecision:
+        self.revoked.append((order, n))
+        return issue(Action.CANCEL_ORDER, ticket="T1", nonce=f"terminal-{n}", issued_at=at,
+                     expires_at=at + timedelta(seconds=60), order_id=order)
 
     def decide(self, preview: Preview, at: datetime, n: int) -> HumanDecision:
         self.decided.append((preview.version, n))
@@ -515,10 +522,10 @@ def test_tm16_keyboard_input_ends_at_end_of_file(
                                                          "Pode confirmar")]
 
 
-def test_tm17_only_execute_decisions_reach_the_engine_whatever_is_typed(
+def test_tm17_only_execute_and_cancel_decisions_reach_the_engine_whatever_is_typed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O efeito, não a grafia: do teclado ao motor só chega «confirmar», com decisão EXECUTE."""
+    """O efeito, não a grafia: do teclado ao motor só chegam «confirmar» e «cancelar <ordem>»."""
     reached: list[tuple[str, str]] = []
     for name in ("confirm", "discard", "arm", "disarm", "cancel", "resume", "pause",
                  "reconcile"):
@@ -537,10 +544,14 @@ def test_tm17_only_execute_decisions_reach_the_engine_whatever_is_typed(
              "executar", "executar 1 " + V1, f"confirmar 1 {V1}", "descartar", "cancelar",
              "cancelar T1:BOVAA1500:1", "pausar", "retomar", "avancar", "descartar", "avancar"]
     code, said, _ = play(tmp_path, "bova_calmo", 2, "14:00:02", *typed)
-    assert code == 0 and reached == [("confirm", "EXECUTE")]
-    assert said.count(HELP) == len(typed) - 3 + 1
-    assert said[-4:] == [HEAD.format("Concluída", 1, V1, "05", "Não se aplica: Concluída"),
-                         *END]
+    assert code == 0 and reached == [("confirm", "EXECUTE"), ("cancel", "CANCEL_ORDER")]
+    assert said.count(HELP) == len(typed) - 5 + 1
+    assert said.count(f"Ordem desconhecida nesta boleta. {UNSENT}") == 1
+    stopped = "Parada · montagem parcial"
+    assert said[-4:] == [
+        HEAD.format(stopped, 1, V1, "05", f"Não se aplica: {stopped}"),
+        leg(BUY, 100, 100, 0, 0, "4,2000"), leg(SELL, 100, 0, 0, 100),
+        orders("totalmente executada")]
 
 
 PARTIAL = "43bcfec16c15"
@@ -579,3 +590,137 @@ def test_tm18_execution_is_said_leg_by_leg_only_after_confirmation(tmp_path: Pat
     calm = Desk()
     assert calm.type("alterar limite 205") and calm.said[1] == OPEN
     assert not any(line.startswith(("Compra", "Venda", "Ordens")) for line in calm.said)
+
+
+ASKED = "Cancelamento pedido para a ordem {}; vale quando o simulador confirmar."
+LOST = "O cancelamento da ordem {} não valeu: ela está «Ordem totalmente executada»."
+B_ORDER, S_ORDER = "T1:BOVAA1500:1", "T1:BOVAA1550:1"
+P_HEAD = "T1 · {} · versão 1 · resumo 43bcfec16c15 · 25/11/2026 14:00:{} UTC · Não se aplica: {}"
+STOPPED = "Parada · montagem parcial"
+
+
+def test_tm19_cancel_stops_the_ticket_in_the_middle_and_says_when_it_took_effect() -> None:
+    """Parar no meio: a venda pela metade é cancelada, e o terminal diz quando valeu."""
+    desk = Desk("bova_parcial")
+    desk.type(f"confirmar 1 {PARTIAL}", "avancar", "avancar")
+    caution = "Mercado para esta boleta: Cautela: pouca profundidade"
+    half = leg(SELL, 200, 100, 100, 0, "2,1000")
+    asked = [P_HEAD.format("Em execução", "05", "Em execução"), caution, P_BUY, half,
+             f"Ordens: {B_ORDER}, Ordem totalmente executada; {S_ORDER}, Cancelamento solicitado."]
+    assert desk.type("cancelar t1:bovaa1550:1", f"cancelar {S_ORDER}") == [
+        ASKED.format(S_ORDER), *asked, "Recusada pelo motor: ordem não cancelável.", *asked]
+    assert desk.revoked == [(S_ORDER, 2), (S_ORDER, 3)] and desk.decided == [(1, 1)]
+    done = [P_HEAD.format(STOPPED, "07", STOPPED), P_BUY, leg(SELL, 200, 100, 0, 100, "2,1000"),
+            orders(P_ORDERS + "cancelada")]
+    assert desk.type("avancar", f"cancelar {S_ORDER}", f"cancelar {B_ORDER}", "avancar") == [
+        "Fita no evento 5.", f"Cancelamento confirmado: ordem {S_ORDER}.", *done,
+        "Recusada pelo motor: ordem não cancelável.", *done,
+        "Recusada pelo motor: ordem não cancelável.", *done,
+        "Fita no evento 6.", P_HEAD.format(STOPPED, "08", STOPPED), *done[1:]]
+    engine = desk.session.engine("T1")
+    assert [(row.signed, row.executed, row.live) for row in engine.legs()] == [
+        (200, 200, 0), (200, 100, 0)]
+    kinds = [event.kind for event in desk.session.receipt("T1").events]
+    assert kinds.count(Event.REQUEST_CANCEL) == 1
+    asked_event = next(json.loads(event.payload) for event in desk.session.receipt("T1").events
+                       if event.kind is Event.REQUEST_CANCEL)
+    assert (asked_event["decision"]["nonce"], asked_event["decision"]["action"],
+            asked_event["decision"]["order_id"]) == ("terminal-2", "CANCEL_ORDER", S_ORDER)
+
+
+def test_tm20_a_cancel_that_loses_the_race_is_said_and_the_ticket_keeps_what_executed() -> None:
+    """Cancelar é pedido: se a ordem executa antes, o terminal diz, e nada é desfeito."""
+    buy = Desk()
+    assert buy.type(f"cancelar {B_ORDER}") == [
+        f"Ordem desconhecida nesta boleta. {UNSENT}", OPEN]
+    assert buy.revoked == []
+    buy.type(f"confirmar 1 {V1}")
+    assert buy.type(f"cancelar {B_ORDER}")[0] == ASKED.format(B_ORDER)
+    head = HEAD.format(STOPPED, 1, V1, "04", f"Não se aplica: {STOPPED}")
+    kept = [leg(BUY, 100, 100, 0, 0, "4,2000"), leg(SELL, 100, 0, 0, 100),
+            orders("totalmente executada")]
+    assert buy.type("avancar", "avancar", f"confirmar 1 {V1}")[:9] == [
+        "Fita no evento 3.", LOST.format(B_ORDER), head, *kept,
+        "Fita no evento 4.", head.replace("14:00:04", "14:00:05"), kept[0]]
+    assert buy.said[-5:] == ["Recusada pelo motor: estado incompatível.",
+                             head.replace("14:00:04", "14:00:05"), *kept]
+    assert list(buy.session.engine("T1").orders) == [B_ORDER]
+    sell = Desk()
+    sell.type(f"confirmar 1 {V1}", "avancar")
+    assert sell.type(f"cancelar {S_ORDER}", "avancar", "avancar") == [
+        ASKED.format(S_ORDER), HEAD.format("Em execução", 1, V1, "04", "Não se aplica: Em execução"),
+        leg(BUY, 100, 100, 0, 0, "4,2000"), leg(SELL, 100, 0, 100, 0),
+        f"Ordens: {B_ORDER}, Ordem totalmente executada; {S_ORDER}, Cancelamento solicitado.",
+        "Fita no evento 4.", LOST.format(S_ORDER),
+        HEAD.format("Concluída", 1, V1, "05", "Não se aplica: Concluída"), *END,
+        "A fita acabou.", HEAD.format("Concluída", 1, V1, "05", "Não se aplica: Concluída"), *END]
+
+
+def test_tm21_cancel_names_exactly_one_order_of_this_ticket() -> None:
+    """Só o identificador exato de uma ordem desta boleta chega ao motor."""
+    desk = Desk()
+    desk.type(f"confirmar 1 {V1}")
+    state = [HEAD.format("Em execução", 1, V1, "02", "Não se aplica: Em execução"), *START]
+    unknown = [f"Ordem desconhecida nesta boleta. {UNSENT}", *state]
+    typed = ("cancelar T1:XPTO:1", "cancelar T2:BOVAA1500:1", "cancelar T1:BOVAA1500:2",
+             "cancelar 1", "cancelar BOVAA1500", "cancelar T1:BOVAA1500", "cancelar T1:BOVAA1550:1",
+             "cancelar T1:BOVAA1500:1:", "cancelar T１:BOVAA1500:1", "cancelar *")
+    assert desk.type(*typed) == unknown * len(typed)
+    assert desk.type("cancelar", f"cancelar {B_ORDER} agora", "cancelar tudo já") == [HELP] * 3
+    assert desk.revoked == [] and desk.session.engine("T1").orders[B_ORDER].value == "LIVE"
+    assert "cancelar <ordem>" in HELP and desk.type("CANCELAR T1:bovaA1500:1")[0] == ASKED.format(
+        B_ORDER)
+    assert desk.revoked == [(B_ORDER, 2)]
+
+
+@pytest.mark.parametrize("refusal", [EngineRefusal, DecisionRefusal, SequenceRefusal,
+                                     DeadlineRefusal])
+def test_tm22_cancel_says_engine_refusals_and_lets_defects_rise(
+    monkeypatch: pytest.MonkeyPatch, refusal: type[ValueError],
+) -> None:
+    """As quatro recusas do motor viram frase no cancelar; o resto sobe, e nada fica pendente."""
+    desk = Desk()
+    desk.type(f"confirmar 1 {V1}")
+
+    def refuse(*_: object) -> None:
+        raise refusal("prazo de envio vencido")
+
+    monkeypatch.setattr(TicketEngine, "cancel", refuse)
+    state = [HEAD.format("Em execução", 1, V1, "02", "Não se aplica: Em execução"), *START]
+    assert desk.type(f"cancelar {B_ORDER}") == [
+        "Recusada pelo motor: prazo de envio vencido.", *state]
+    for defect in (RuntimeError, ValueError, KeyError, InvalidTransition, VenueRefusal):
+        def broken(*_: object, kind: type[Exception] = defect) -> None:
+            raise kind("defeito")
+
+        monkeypatch.setattr(TicketEngine, "cancel", broken)
+        with pytest.raises(defect, match="defeito"):
+            desk.type(f"cancelar {B_ORDER}")
+    monkeypatch.undo()
+    assert desk.type("avancar")[:2] == ["Fita no evento 3.", HEAD.format(
+        "Em execução", 1, V1, "04", "Não se aplica: Em execução")]
+
+
+def test_tm23_script_issues_a_cancel_decision_bound_to_the_typed_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pelo script: uma decisão CANCEL_ORDER por tentativa, com a ordem, sem prévia."""
+    issued: list[tuple[object, ...]] = []
+
+    def spy(action: Action, **kw: object) -> HumanDecision:
+        issued.append((action, kw["ticket"], kw["nonce"], kw.get("order_id"),
+                       "preview" in kw, str(kw["issued_at"])[11:19], str(kw["expires_at"])[11:19]))
+        return issue(action, **kw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(opener, "issue", spy)
+    code, said, tela = play(tmp_path, "bova_parcial", 2, "14:00:02", f"confirmar 1 {PARTIAL}",
+                            "cancelar T1:XPTO:1", "avancar", "avancar", f"cancelar {S_ORDER}",
+                            "avancar")
+    assert code == 0 and issued == [
+        (Action.EXECUTE, "T1", "terminal-1", None, True, "14:00:02", "14:01:02"),
+        (Action.CANCEL_ORDER, "T1", "terminal-2", S_ORDER, False, "14:00:05", "14:01:05")]
+    assert said[-5:] == [f"Cancelamento confirmado: ordem {S_ORDER}.",
+                         P_HEAD.format(STOPPED, "07", STOPPED), P_BUY,
+                         leg(SELL, 200, 100, 0, 100, "2,1000"), orders(P_ORDERS + "cancelada")]
+    page = tela.read_text(encoding="utf-8")
+    assert f"{S_ORDER}, Ordem cancelada." in page and "Parada · montagem parcial" in page
