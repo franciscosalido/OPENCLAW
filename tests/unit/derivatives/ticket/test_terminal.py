@@ -2,8 +2,10 @@
 import builtins
 import json
 import os
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from loguru import logger
@@ -12,16 +14,17 @@ import scripts.derivatives_ticket_terminal as opener
 from backend.derivatives.ticket.engine import EngineRefusal, TicketEngine
 from backend.derivatives.ticket.gate import Action, DecisionRefusal, HumanDecision, issue
 from backend.derivatives.ticket.guards import DeadlineRefusal
-from backend.derivatives.ticket.models import FieldRef, Preview
-from backend.derivatives.ticket.replay import load_replay
+from backend.derivatives.ticket.models import FieldRef, Preview, TicketDraft
+from backend.derivatives.ticket.replay import Replay, ReplayEvent, load_replay
 from backend.derivatives.ticket.screen import render_ticket
-from backend.derivatives.ticket.sequencing import SequenceRefusal
+from backend.derivatives.ticket.sequencing import Position, SequenceRefusal
 from backend.derivatives.ticket.session import ReplaySession, SessionRefusal
 from backend.derivatives.ticket.state import Event, InvalidTransition
 from backend.derivatives.ticket.terminal import HELP, Terminal
 from backend.derivatives.ticket.trigger import TriggerRefusal
 from backend.derivatives.ticket.venue import VenueRefusal
 from backend.derivatives.ticket.view import TicketView, ticket_view
+from config.ticket_sim_config_model import load_ticket_sim_config
 from scripts.derivatives_ticket_terminal import main
 from tests.unit.derivatives.ticket.test_session import FIXTURES
 from tests.unit.derivatives.ticket.test_view import official
@@ -52,18 +55,40 @@ MIDDLE = [leg(BUY, 100, 100, 0, 0, "4,2000"), leg(SELL, 100, 0, 100, 0), orders(
 END = [leg(BUY, 100, 100, 0, 0, "4,2000"), leg(SELL, 100, 100, 0, 0, "2,1000"), orders(BOTH)]
 
 
+type Row = dict[str, Any]
+type Rig = Callable[[list[Row], Row], None]
+
+
+def rigged(name: str, rig: Rig) -> tuple[ReplaySession, tuple[ReplayEvent, ...]]:
+    """Abre a T1 sobre cópia em memória da fita e da proposta oficiais, alteradas por rig."""
+    tape = json.loads((FIXTURES / f"{name}.replay.json").read_text(encoding="utf-8"))
+    script = json.loads((FIXTURES / f"{name}.roteiro.json").read_text(encoding="utf-8"))
+    opening = script["steps"][0]
+    rig(tape["events"], opening["draft"])
+    replay = Replay.model_validate_json(json.dumps(tape))
+    session = ReplaySession(replay, config=load_ticket_sim_config())
+    session.advance_to(opening["after_seq"])
+    session.open("T1", Position.model_validate_json(json.dumps(script["positions"][0])),
+                 TicketDraft.model_validate_json(json.dumps(opening["draft"])),
+                 datetime.fromisoformat(opening["at"]))
+    return session, replay.events
+
+
 class Desk:
     """Terminal da T1 sobre uma sessão oficial, com o que foi dito, desenhado e decidido."""
 
-    def __init__(self, name: str = "bova_calmo", upto: int = 2, clock: str = "14:00:02") -> None:
+    def __init__(self, name: str = "bova_calmo", upto: int = 2, clock: str = "14:00:02", *,
+                 rig: Rig | None = None) -> None:
+        tape = load_replay(FIXTURES / f"{name}.replay.json").events
         self.session: ReplaySession = official(name, 1)
+        if rig is not None:
+            self.session, tape = rigged(name, rig)
         self.session.advance_to(upto)
         self.said: list[str] = []
         self.drawn: list[TicketView] = []
         self.decided: list[tuple[int, int]] = []
         self.revoked: list[tuple[str, int]] = []
         now = datetime.fromisoformat(f"2026-11-25T{clock}+00:00")
-        tape = load_replay(FIXTURES / f"{name}.replay.json").events
         self.terminal = Terminal(self.session, "T1", now, decide=self.decide,
                                  revoke=self.revoke, seq=upto, tape=tape,
                                  say=self.said.append, draw=self.drawn.append)
@@ -724,3 +749,131 @@ def test_tm23_script_issues_a_cancel_decision_bound_to_the_typed_order(
                          leg(SELL, 200, 100, 0, 100, "2,1000"), orders(P_ORDERS + "cancelada")]
     page = tela.read_text(encoding="utf-8")
     assert f"{S_ORDER}, Ordem cancelada." in page and "Parada · montagem parcial" in page
+
+
+KEPT = "O cancelamento da ordem {} não valeu: ela está «{}»."
+TAKEN = "Cancelamento confirmado: ordem {}."
+REFUSED = "Recusada pelo motor: ordem não cancelável."
+OUTCOME = ("O cancelamento da ordem", "Cancelamento confirmado")
+
+
+def quote(seq: int, clock: str, symbol: str, bid: str, ask: str) -> Row:
+    """Cotação contínua com 500 de cada lado, no dia das fitas BOVA."""
+    return {"seq": seq, "ts": f"2026-11-25T{clock}Z", "type": "quote", "symbol": symbol,
+            "bid": bid, "bid_size": 500, "ask": ask, "ask_size": 500, "phase": "CONTINUOUS"}
+
+
+def rejection(seq: int, clock: str, order: str) -> Row:
+    """Recusa explícita do simulador a um pedido de cancelamento."""
+    return {"seq": seq, "ts": f"2026-11-25T{clock}Z", "type": "cancel_rejected", "order": order}
+
+
+def outcomes(said: list[str]) -> list[str]:
+    """Só as frases de desfecho de cancelamento, na ordem em que foram ditas."""
+    return [line for line in said if line.startswith(OUTCOME)]
+
+
+def test_tm24_a_cancel_the_simulator_refuses_is_said_with_the_state_the_order_is_in() -> None:
+    """Recusa com a ordem aberta: «não valeu», com o rótulo dela; o pedido pode ser refeito."""
+    def refuse(events: list[Row], _: Row) -> None:
+        events[2] = rejection(3, "14:00:04", B_ORDER)
+        events.append(quote(5, "14:00:06", "BOVAA1500", "4.15", "4.30"))
+
+    desk = Desk(rig=refuse)
+    desk.type(f"confirmar 1 {V1}")
+    assert desk.type(f"cancelar {B_ORDER}")[0] == ASKED.format(B_ORDER)
+    working = HEAD.format("Em execução", 1, V1, "{}", "Não se aplica: Em execução")
+    assert desk.type("avancar") == [
+        "Fita no evento 3.", KEPT.format(B_ORDER, "Ordem aberta"), working.format("04"), *START]
+    assert desk.session.engine("T1").orders[B_ORDER].value == "LIVE"
+    asked = [leg(BUY, 100, 0, 100, 0), leg(SELL, 100, 0, 0, 100),
+             f"Ordens: {B_ORDER}, Cancelamento solicitado."]
+    assert desk.type(f"cancelar {B_ORDER}", "avancar") == [
+        ASKED.format(B_ORDER), working.format("04"), *asked,
+        "Fita no evento 4.", working.format("05"), *asked]
+    assert desk.type("avancar", "avancar")[:2] == ["Fita no evento 5.", TAKEN.format(B_ORDER)]
+    assert outcomes(desk.said) == [TAKEN.format(B_ORDER)]
+    assert desk.revoked == [(B_ORDER, 2), (B_ORDER, 3)]
+    assert [row.live for row in desk.session.engine("T1").legs()] == [0, 0]
+
+
+def test_tm25_a_refused_cancel_on_a_partial_order_names_the_partial_state() -> None:
+    """Recusa com execução parcial: «não valeu», a ordem segue parcial e aberta."""
+    def refuse(events: list[Row], _: Row) -> None:
+        events[4] = rejection(5, "14:00:07", S_ORDER)
+
+    desk = Desk("bova_parcial", rig=refuse)
+    desk.type(f"confirmar 1 {PARTIAL}", "avancar", "avancar")
+    assert desk.type(f"cancelar {S_ORDER}")[0] == ASKED.format(S_ORDER)
+    state = [P_HEAD.format("Em execução", "07", "Em execução"),
+             "Mercado para esta boleta: Cautela: pouca profundidade", P_BUY,
+             leg(SELL, 200, 100, 100, 0, "2,1000"),
+             orders(P_ORDERS + "parcialmente executada")]
+    assert desk.type("avancar") == [
+        "Fita no evento 5.", KEPT.format(S_ORDER, "Ordem parcialmente executada"), *state]
+    assert desk.type("avancar")[:2] == ["Fita no evento 6.",
+                                        P_HEAD.format("Em execução", "08", "Em execução")]
+    assert outcomes(desk.said) == [] and desk.revoked == [(S_ORDER, 2)]
+    assert desk.session.engine("T1").orders[S_ORDER].value == "PARTIAL"
+
+
+def test_tm26_a_cancel_overtaken_by_the_session_close_names_the_expired_order() -> None:
+    """Fechamento com o pedido em voo: a ordem expira, e o terminal diz que o pedido não valeu."""
+    def close(events: list[Row], _: Row) -> None:
+        events[2]["ts"], events[3]["ts"] = "2026-11-25T21:00:00Z", "2026-11-25T21:00:01Z"
+
+    desk = Desk(rig=close)
+    desk.type(f"confirmar 1 {V1}")
+    assert desk.type(f"cancelar {B_ORDER}")[0] == ASKED.format(B_ORDER)
+    stopped = HEAD.replace("14:00", "21:00").format("Parada", 1, V1, "{}",
+                                                    "Não se aplica: Parada")
+    unfilled = [leg(BUY, 100, 0, 0, 100), leg(SELL, 100, 0, 0, 100), orders("expirada")]
+    assert desk.type("avancar") == [
+        "Fita no evento 3.", KEPT.format(B_ORDER, "Ordem expirada"), stopped.format("00"),
+        "Mercado para esta boleta: Cautela: cotação antiga", *unfilled]
+    assert desk.type("avancar") == ["Fita no evento 4.", stopped.format("01"), *unfilled]
+    assert desk.revoked == [(B_ORDER, 2)]
+    assert desk.session.engine("T1").orders[B_ORDER].value == "EXPIRED"
+
+
+def test_tm27_every_cancel_attempt_spends_a_decision_number_even_when_refused() -> None:
+    """Depois de uma recusa do motor, o próximo cancelar aceito sai com o número seguinte."""
+    desk = Desk()
+    desk.type(f"confirmar 1 {V1}", "avancar")
+    said = desk.type(f"cancelar {B_ORDER}", f"cancelar {S_ORDER}")
+    assert (said[0], said[5]) == (REFUSED, ASKED.format(S_ORDER)) and len(said) == 10
+    assert desk.revoked == [(B_ORDER, 2), (S_ORDER, 3)] and desk.decided == [(1, 1)]
+    asked = [json.loads(event.payload)["decision"]
+             for event in desk.session.receipt("T1").events if event.kind is Event.REQUEST_CANCEL]
+    assert [(row["nonce"], row["order_id"]) for row in asked] == [("terminal-3", S_ORDER)]
+
+
+@pytest.mark.parametrize("typed", [(B_ORDER, S_ORDER), (S_ORDER, B_ORDER)])
+def test_tm28_two_cancels_in_flight_each_get_their_own_outcome_once(
+    typed: tuple[str, str],
+) -> None:
+    """Duas ordens com pedido em voo: cada desfecho é dito no evento dele, uma vez só."""
+    def two_buys(events: list[Row], draft: Row) -> None:
+        draft["legs"][1].update(side="BUY", limit_price="2.15")
+        draft.update(net_limit="635.00", gross_cap="635.00")
+        events[2]["ask_size"] = 40
+        events.append(quote(5, "14:00:06", "BOVAA1500", "4.15", "4.30"))
+        events.append(quote(6, "14:00:07", "BOVAA1550", "2.10", "2.15"))
+
+    both = "7c67620d1eea"
+    desk = Desk(rig=two_buys)
+    desk.type(f"confirmar 1 {both}", "avancar")
+    said = desk.type(f"cancelar {typed[0]}", f"cancelar {typed[1]}")
+    assert [line for line in said if line.startswith("Cancelamento pedido")] == [
+        ASKED.format(typed[0]), ASKED.format(typed[1])]
+    assert said[-1] == (f"Ordens: {B_ORDER}, Cancelamento solicitado; {S_ORDER}, "
+                        "Cancelamento solicitado.")
+    first, second, third = desk.type("avancar"), desk.type("avancar"), desk.type("avancar")
+    assert first[:2] == ["Fita no evento 4.", LOST.format(S_ORDER)]
+    assert first[-1] == (f"Ordens: {B_ORDER}, Cancelamento solicitado; {S_ORDER}, "
+                         "Ordem totalmente executada.")
+    assert second[:2] == ["Fita no evento 5.", TAKEN.format(B_ORDER)]
+    assert outcomes(first + second + third) == [LOST.format(S_ORDER), TAKEN.format(B_ORDER)]
+    assert desk.revoked == [(typed[0], 2), (typed[1], 3)]
+    assert [(row.signed, row.executed, row.live) for row in desk.session.engine("T1").legs()] == [
+        (100, 40, 0), (100, 100, 0)]
