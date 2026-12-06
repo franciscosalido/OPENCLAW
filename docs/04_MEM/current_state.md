@@ -4,7 +4,413 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-11-24 · **Turno:** Claude (DL3-PR07F1 integrado). **Fase 3 estendida encerrada.**
+**Última atualização:** 2026-12-06 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). Adendo 1 ao DL4-PR06 (só testes) liberado em 06/12/2026, aguarda implementador.
+
+## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
+
+Blueprint: `claude/derivativos/FASE4_BLUEPRINT.md` (projeto). Cartões versionados em
+`docs/specs/derivatives/fase4/`. Tudo em simulador D0, com dado sintético, sem rede e sem
+corretora. A ADR-0024 segue sem vigência operacional; `CLAUDE.md` e a ADR-007 seguem
+vigentes.
+
+Fila decidida por Francisco em 24/11/2026:
+
+| PR | Entrega | Situação |
+|---|---|---|
+| DL4-PR00 | piso e lock do pydantic em 2.14.4 | integrado, PR #186, `128e78d` |
+| DL4-PR01 | contrato de visão (`ticket_view`, `formato` 1) | integrado, PR #188, `565136d` |
+| DL4-PR02 | três roteiros de trava de BOVA11 e gabarito do M1 | integrado, PR #191, `6ca0e5f` |
+| DL4-PR03 | tela HTML estática; prova de uso do M1 | integrado, PR #193, `de2d871` |
+| DL4-PR03B | visão formato 2: os dados da tela v3 | integrado, PR #196, `2bd6613`; revisão pós-merge com GO mantido |
+| DL4-PR03C | tela v3 em replay, lendo a visão formato 2; recusa por multiplicador; teste do meio centavo | integrado, PR #199, `5395015`; GO do revisor com suíte e 40 mutantes refeitos em duas plataformas |
+| DL4-PR03D | cotação antiga como aviso (limite de 15 s); sessão `bova_vencida`, gabarito e âncora refeitos | integrado, PR #202, `e29dc1a`; GO do revisor em 29/11/2026, suíte e 24 mutantes refeitos em duas plataformas |
+| Adendo 2 à ADR-0024 | venda sem cobertura rastreada deixa de ser recusada | autorizado em 25/11/2026; **falta o commit de autoria de Francisco** |
+| DL4-PR03E | venda sem cobertura rastreada: aviso de verificação, sem proibir nem travar | autorizado em 25/11/2026; depende do Adendo 2; sem cartão |
+| DL4-PR04 a PR06 | confirmar uma versão, acompanhar por perna, visor de recibo (M2) | — |
+| DL4-PR07 | alvo de spread que só avisa (M3) | — |
+| DL4-PR08 e PR09 | leitura OpLab e confiabilidade da VI (M4) | condicionais; exigem liberação assinada do D1 |
+
+Entregue pelo DL4-PR00:
+- `pyproject.toml` declara `pydantic>=2.14.4,<3`; o lock trava 2.14.4. O delta foi de
+  quatro pacotes (pydantic, pydantic-core, typing-extensions, typing-inspection).
+- `tests/architecture/test_pydantic_floor.py` impede o piso de voltar abaixo de 2.14.2 e o
+  portão de rodar sobre ambiente que não é o do lock.
+- Os avisos GHSA-qpmf-fgh3-ff25 e GHSA-3r8g-cqwr-jr29 não atingiam a configuração do
+  QUIMERA. A atualização foi preventiva.
+
+Entregue pelo DL4-PR01:
+- `TicketEngine.reading(now)`: consulta sem efeito do que a confirmação conferiria.
+  `confirm` usa o mesmo trecho (`_admissible`); ordem e texto das recusas não mudaram.
+- `backend/derivatives/ticket/view.py`: `ticket_view(session, ticket, now)` devolve pernas,
+  custo, dois riscos, cotação e guarda por perna, guarda do conjunto e situação de avanço
+  com o motivo literal do motor. Esquema publicado em
+  `docs/specs/derivatives/fase4/schemas/visao.schema.json`.
+- Adendo 1 (Codex, autorizado por Francisco): a visão não depende do contexto decimal de
+  quem chama.
+- Portão da cabeça `af60eee`: 11.685 aprovados, 16 pulados; mypy estrito e Pyright limpos.
+
+Entregue pelo DL4-PR02:
+- Três sessões sintéticas de trava de BOVA11 em
+  `tests/fixtures/derivatives/synthetic/ticket/sessions/`: `bova_calmo` (call a débito,
+  termina Concluída), `bova_vencida` (put a crédito, recusada por cotação vencida e depois
+  Concluída) e `bova_adverso` (call a débito, recusada por leilão, termina Proposta).
+- `bova.gabarito.json`: 6 perguntas e 18 respostas da prova de uso do M1, uma foto por
+  sessão. Bytes presos por SHA-256 em `test_bova_sessions.py`.
+- Nenhum arquivo de produção mudou: o simulador já produzia as três situações.
+- Portão da cabeça `c9311f9`: 11.697 aprovados, 16 pulados; mypy estrito e Pyright limpos.
+
+Entregue pelo DL4-PR03:
+- `backend/derivatives/ticket/screen.py` (`render_ticket`) e
+  `scripts/derivatives_ticket_screen.py`: tela HTML estática, sem script nem rede, gerada de
+  um ponto do replay.
+
+Prova de uso do M1 (Francisco, 25/11/2026): `bova_calmo` 6 de 6, `bova_vencida` 6 de 6,
+`bova_adverso` 6 de 6 na segunda tentativa. **18 de 18 de conteúdo.** Todo valor estava na
+tela; a tela obrigava a caçar a resposta, e Francisco julgou o layout ruim. O M1 está aceito
+quanto ao conteúdo; o layout é refeito na tela v3 (DL4-PR03B e DL4-PR03C).
+
+Tela v3 (25/11/2026): Francisco aprovou o protótipo v2 com ressalvas e o revisor escreveu
+`claude/derivativos/PROPOSTA_TELA_V3_PARA_PLANNER_2026-11-25.md`. O planejador fatiou:
+dados (DL4-PR03B), tela (DL4-PR03C), guarda (DL4-PR03D), cobertura (DL4-PR03E). Ficam fora da fila:
+cadeia espelhada (sem fonte de cadeia), ciclo de atualização de 15 s (só ao vivo, M4) e
+métricas probabilísticas (com o DL4-PR09).
+
+**Decisões de Francisco assinadas em 25/11/2026** (no chat de planejamento; texto integral
+no §9.2 do cartão DL4-PR03B). Nenhuma das duas entra no DL4-PR03B nem no DL4-PR03C.
+
+1. **Cotação antiga nunca bloqueia, só avisa.** Reverte a L3 de 24/11 só nesse ponto.
+   «cotação vencida» passa de bloqueio a cautela, com limite configurável de 15 s. Perda de
+   sequência, leilão, suspensão, livro inválido e livro incompleto continuam bloqueando.
+   Cartão: DL4-PR03D. A sessão `bova_vencida`, o recibo, a âncora e as respostas 5 e 6 do
+   gabarito são refeitos antes do código.
+2. **Venda de call ou put sem cobertura rastreada é permitida, com aviso de verificação.**
+   Vale para a venda descoberta e para a coberta por ativo que o QUIMERA não rastreia (ação
+   ou dinheiro). Proibir ou travar não entra na versão 4. Reverte a regra de cobertura de
+   21/11 e o que a ADR-0024 fixa. Exige o **Adendo 2 à ADR-0024**, com commit de autoria de
+   Francisco, antes do cartão DL4-PR03E. Muda `plan_legs`, a exposição e o livro de
+   reservas. O Adendo 2 tem de dizer como a venda descoberta convive com a garantia do
+   Adendo 1. Segue tudo em simulador D0; a ADR-007 não muda.
+
+Decisões de Francisco que valem para os próximos cartões:
+- L3: mercado adverso é só o que `guards.assess` já emite. Condição nova é cartão de motor.
+  Revertida em 25/11/2026 só para «cotação vencida» (decisão 1 acima); vale até o DL4-PR03D integrar.
+- L4: o risco aparece em dois números, com rótulos distintos: desembolso se só a compra
+  executar e pior resultado no vencimento. O rótulo é «pior resultado», não «perda máxima».
+- Lembrete para o DL4-PR09 (25/11/2026): VI, gregas e preços teóricos seguem em float64,
+  sem arredondar cedo; oráculos com `mpmath` e estudo de convergência das malhas; a
+  incerteza da VI vem do spread e da vega, não do número de casas.
+
+Pendências sem cartão:
+- `tests/integration` tem 4 falhas conhecidas na `main`, anteriores à Fase 4 e iguais nas
+  duas versões do pydantic. São defeitos dos próprios testes. Precisam de cartão de
+  correção antes do M4. Até lá, a linha de base de cada cartão é «as mesmas 4, pelos IDs».
+- `Literal[1]` do `formato` da visão aceita `true` e `1.0` na leitura. Endurecer quando a
+  tela (DL4-PR03) passar a ler a visão.
+- A docstring de `series_code` em `test_bova_sessions.py` diz «formato B3», mas o número
+  `strike × 10` é convenção sintética do projeto. Corrigir no próximo PR que tocar o arquivo.
+- A fonte do spread para o gatilho do DL4-PR07 não está decidida: o gatilho atual olha uma
+  série só.
+
+Revisão pós-merge do PR #196 (26/11/2026, Linux aarch64, suíte, tipagem e 23 mutantes
+refeitos pelo revisor): GO mantido. Dois achados viraram pré-requisito do DL4-PR03C: L-1
+(nenhum teste fixava o meio centavo do equilíbrio) e S-2 (`acima_do_meio` ignora o
+multiplicador). Os dois estão no cartão DL4-PR03C. Fica sem cartão: **o motor ignora o
+multiplicador do contrato em todo valor em reais**; inofensivo com as fixtures (1), precisa
+de decisão antes de dado real (M4).
+
+### Próximo turno (aviso ao implementador e ao revisor)
+
+- **DL4-PR03D integrado** em `e29dc1a` (PR #202), com o Adendo 1 no cartão versionado.
+- **Ramo `ci/dl4-pr03d-abertura`:** decisão do planejador em 29/11/2026: o card de automação
+  «Limpar ramo do PR 202» **não é rodado** e pode ser descartado; o revisor apaga esse ramo
+  com um comando, como manda o Adendo 1 §4.4. Conferido: o ramo aponta para `2bd6613` e não
+  tem commit fora da `main`. Política geral de limpeza de ramos fica fora da Fase 4.
+- **Entra no DL4-PR03E, como reforço de teste (L-1 do revisor):** G21, perna A em leilão e
+  fresca, perna B com 16 s, [compra, venda] → BLOCKED («leilão», «cotação antiga»); e G22,
+  a ordem inversa → BLOCKED («cotação antiga», «leilão»). Medidos na `main` `e29dc1a`.
+- **S-1 do revisor, aceito por Francisco em 29/11/2026** (ele respondeu repetindo a
+  recomendação do planejador; lido como «sim»): a idade antiga fica sempre em laranja, e o
+  marca-texto fica só na coluna «Guarda da perna». Entra no DL4-PR03E; muda o S13 e os
+  SHA-256 das telas.
+- **Prova de uso da tela v3 (29/11/2026):** Francisco delegou a conferência ao planejador.
+  Lidas no navegador as três telas da `main` `e29dc1a`: as 18 respostas do gabarito estão na
+  tela. **Não é prova com humano**; fica registrada como conferência de conteúdo. Três
+  defeitos de tela achados: a coluna «Guarda da perna» é cortada abaixo de 1.462 px; no
+  celular o cartão «Destino» cobre o título; o rótulo do pior resultado encosta na linha do
+  equilíbrio. Entram no DL4-PR03E2.
+- **Adendo 2 à ADR-0024:** integrado em `fb95fb0` (PR #205), com autoria de Francisco. Vale.
+- **DL4-PR03E1 (motor):** cartão em `claude/derivativos/cards/DL4-PR03E1_SUPERCARD.md`, com
+  `DL4-PR03E1_PROTOTIPO.patch` (`ebc63f19c104…`) e `DL4-PR03E1_verifica.sh`. Campo
+  `untracked_sales` na boleta; `plan_legs`, livro de reservas e motor aceitam a venda
+  declarada; sessão `bova_descoberta`; G21 e G22. **Não muda guarda, visão, tela nem
+  recibo.** Esperado: 11.756 aprovados, 16 pulados; os 13 arquivos das seis sessões
+  idênticos; vermelho com 17 falhas e 715 aprovações na boleta; 27 mutantes.
+- **PR #206, NO-GO do revisor (29/11/2026) e Adendo 1:** B-1 — a série declarada podia ser,
+  ela mesma, a fonte de proteção de outra venda da boleta (autorização de cobertura). Erro
+  do planejador no desenho. Correção de uma linha em `plan_legs` e SC4 reforçado, em
+  `claude/derivativos/cards/DL4-PR03E1_ADENDO_1.md`, com `DL4-PR03E1_ADENDO_1.patch`
+  (`2bca70bfa241…`, sobre `0b426a0`) e `DL4-PR03E1_verifica_v2.sh`. Contagens inalteradas
+  (732 e 11.756); 30 mutantes.
+- **Ambiente do Mac:** as 7 falhas da parada vêm de `ALL_PROXY` (proxy SOCKS sem `socksio`),
+  provado na base pelo revisor. O portão roda sem `ALL_PROXY` e `all_proxy`; não instalar
+  `socksio`.
+- **PR #206 integrado em `18007fc` (29/11/2026), GO do revisor** na cabeça `32c284b`.
+- **D-1, decidida por Francisco (29/11/2026):** «cobertura rastreada» **inclui** o que o
+  livro de reservas rastreia das boletas abertas da conta.
+- **DL4-PR03E1B (cartão pronto, aguarda implementador):**
+  `claude/derivativos/cards/DL4-PR03E1B_SUPERCARD.md`, com `DL4-PR03E1B_PROTOTIPO.patch`
+  (`1677954b8334…`, sobre `18007fc`) e `DL4-PR03E1B_verifica.sh` (`95cb9b56206d…`). Só
+  `sequencing.py` em produção (520 linhas, teto 525). Três recusas: D-1 nas duas ordens no
+  livro («venda declarada tem cobertura rastreada» para quem declara; «série com venda
+  declarada em outra boleta» para quem compra); D-2 no plano (série já vendida na foto com
+  par não pode ser declarada); L-3 no SC4. Testes: SC4 reforçado, SC14 e SC15 novos.
+  Esperado: 734 na boleta; 11.758 aprovados, 16 pulados; vermelho com 3 falhas e 731
+  aprovações; 15 arquivos das sete sessões idênticos; 45 mutantes.
+- **Decisão do planejador que Francisco pode vetar (D2 do cartão):** depois de uma venda
+  declarada enviada ou executada, nenhuma boleta da conta compra essa série até a foto
+  nova, o que inclui recomprá-la. A alternativa (o livro abater a compra da posição vendida
+  declarada) é função nova e pede cartão próprio.
+- **PR #207, NO-GO do revisor na cabeça `130e7a1` (29/11/2026), por B-2:** a série vendida
+  coberta numa boleta podia ser declarada em outra, nas duas ordens, e a conta travava na
+  foto seguinte. Erro do planejador: o §0.1 do cartão dizia «coberta», a regra só olhava a
+  compra, e o SC11 do E1 prendia a convivência. **Francisco decidiu a opção (a):** o §0.1
+  vale como escrito.
+- **Adendo 1 ao E1B (emitido, aguarda implementador):**
+  `claude/derivativos/cards/DL4-PR03E1B_ADENDO_1.md`, com `DL4-PR03E1B_ADENDO_1.patch`
+  (`4bd103584943…`, sobre `130e7a1`) e `DL4-PR03E1B_verifica_v2.sh` (`bea5020a13b4…`).
+  `_declared` vira `_sold(account, declared)`; `sequencing.py` em 521 linhas, teto 530.
+  SC11 invertido (nome novo), SC6 ajustado, SC16 novo. Esperado: 735 na boleta; 11.759
+  aprovados, 16 pulados; vermelho com 3 falhas e 732 aprovações; 15 arquivos idênticos; 51
+  mutantes.
+- **PR #207 integrado em `ada1c54` (30/11/2026), GO do revisor** na cabeça `7b2fd9b`. B-2
+  fechado nas duas ordens.
+- **DL4-PR03E1C (cartão liberado; D-3 decidida por Francisco em 03/12/2026: sim, recusar):**
+  `claude/derivativos/cards/DL4-PR03E1C_SUPERCARD.md`, com `DL4-PR03E1C_PROTOTIPO.patch`
+  (`c644b99150d2…`, sobre `ada1c54`) e `DL4-PR03E1C_verifica.sh` (`94138f6c0a7a…`).
+  D-3: a venda declarada da ponta comprada de um par da foto é recusada no plano (hoje é
+  aceita e trava a conta na foto seguinte). L-1: bloco novo no SC16 prende o filtro de
+  conta de `_sold`. `sequencing.py` em 522 linhas; SC4, SC14, SC15 e SC16 mudam; nenhum
+  teste novo. Esperado: 735 e 11.759/16; vermelho 1 e 734; 15 arquivos idênticos; 53
+  mutantes derrubados e o 44 equivalente. A outra saída (foto descartar pares zerados)
+  quebra 274 testes e impede abrir trava nova.
+- **PR #208 integrado em `531b57e` (03/12/2026), GO do revisor** na cabeça `caa4dc0`.
+- **DL4-PR03E1D (cartão liberado; D-4 decidida por Francisco em 03/12/2026: opção (a)):**
+  `claude/derivativos/cards/DL4-PR03E1D_SUPERCARD.md`. Anexos no Mac, em
+  `~/projetos/OPENCLAW/reports/fase04/DL4-PR03E1D/planejador/`, com SHA-256 conferido no
+  local (patch `1b00b4a4da00…`, `verifica.sh` `292f18f628c6…`, três sondas). D-4: a venda
+  declarada da ponta vendida de par zerado é aceita e trava a conta (390 de 2.520 na
+  sonda). O cartão executa a opção (a): série que aparece em qualquer par da foto não pode
+  ser declarada; sai o código que fica inalcançável (`candidates`, `paired` e a regra do
+  Adendo 1 do E1B no livro), com equivalência medida em 210.864 admissões. L-2 no SC4; L-1
+  passa do SC16 (que sai) para o SC14; SC11 troca de assunto. Esperado: 734 na boleta;
+  11.758 aprovados, 16 pulados; vermelho 2 e 732; `sequencing.py` em 519 linhas; 52
+  mutantes derrubados, o 44 equivalente, 13 extintos.
+- **PR #209 integrado em `cf38aba` (03/12/2026), GO do revisor** na cabeça `2e95912`. A D-4
+  está fechada: nenhuma venda declarada aceita trava mais a foto seguinte.
+- **DL4-PR03E2 (cartão liberado ao implementador, 03/12/2026):**
+  `claude/derivativos/cards/DL4-PR03E2_SUPERCARD.md`. Anexos no Mac, em
+  `~/projetos/OPENCLAW/reports/fase04/DL4-PR03E2/planejador/`, com SHA-256 conferido no
+  local (patch `64c784a8bf0a…`, `verifica.sh` `559cecdd11d7…`, mutantes, medidor de telas e
+  três imagens). Visão formato 3 (`sem_cobertura_rastreada` por perna); tela com marca na
+  perna, aviso de verificação, «perda ilimitada» por extenso, «não há compra nesta
+  boleta», S-1 e T1 a T3; gabarito com a quarta foto (24 respostas); L-3, L-4 e N-6 como
+  reforço de teste. Esperado: 737 na boleta; 11.761 aprovados, 16 pulados; vermelho 14 e
+  723; 15 arquivos das sessões idênticos; 42 mutantes novos; tabela de 1.422 para 1.197 px.
+  Não muda o motor. Depois dele, DL4-PR04 (antes, Francisco responde a L2).
+- **PR #210 integrado em `073899a` (03/12/2026), GO do revisor** na cabeça `9c59ccd`. O
+  DL4-PR03E está entregue: venda declarada no motor, na visão (formato 3) e na tela.
+- **Adendo 1 ao E2 (liberado ao implementador, pré-autorizado):**
+  `claude/derivativos/cards/DL4-PR03E2_ADENDO_1.md`. Anexos no Mac, em
+  `~/projetos/OPENCLAW/reports/fase04/DL4-PR03E2/planejador/adendo1/`, com SHA conferido
+  no local (patch `4906d6017eb9…`, `verifica.sh` `51bbae02b0e7…`). B-1: o aviso de
+  verificação passa a ser decidido pelas marcas das pernas, não pelo texto das séries (uma
+  linha em `screen.py`). L-5: reforço do S18. Esperado: 737 e 11.761/16 (iguais à base);
+  vermelho 1 e 736; as quatro telas com os mesmos bytes; 7 mutantes novos.
+- **PR #211 integrado em `1a848ca` (03/12/2026), GO do revisor** na cabeça `d86ab20`.
+  **O DL4-PR03E está fechado.** Próximo: DL4-PR04, que só espera a L2 de Francisco
+  (confirmação por terminal ou por página). Recomendação do planejador: terminal.
+  Confirmar pelo celular está fora da Fase 4 (não-objetivo da blueprint).
+- **L2 decidida por Francisco em 03/12/2026: terminal.** Página e celular ficam fora.
+- **DL4-PR04 liberado em 04/12/2026** (`claude/derivativos/cards/DL4-PR04_SUPERCARD.md` no
+  projeto; anexos em `reports/fase04/DL4-PR04/planejador/`, SHA-256 conferidos no local).
+  Base `1a848ca`. Entrega `backend/derivatives/ticket/terminal.py` e
+  `scripts/derivatives_ticket_terminal.py`: `confirmar <versão> <resumo>` (o resumo não
+  inclui a versão; medido), `alterar`, `avancar`, `sair`, com a tela em HTML regravada a
+  cada estado. Não muda o motor, a visão nem o gabarito; `screen.py` ganha três funções
+  públicas sem mudar os bytes das quatro telas. Esperado: boleta 757; arquitetura 138;
+  portão 11.783/16; vermelho 20 e 737 (com esqueleto, `DL4-PR04_VERMELHO.patch`); sete
+  sessões idênticas; 62 mutantes novos e os 49 de tela reaplicados.
+- **Decisão do planejador no DL4-PR04 (vetável por Francisco), P1:** o terminal é o
+  segundo emissor de decisão humana em `scripts/`, só `Action.EXECUTE`, num único ponto;
+  `backend/` continua sem emitir. Muda dois testes de `test_ticket_boundaries.py` e cria um.
+  Demais escolhas (P2 a P7) e observações (O-1 a O-3) no §9 do cartão.
+- **PR #212 parado no vermelho `f453b4d` (parada legítima, 04/12/2026).** O §5 do cartão
+  dizia 188 arquivos sem erro de tipagem; o comando do `verifica.sh` dá 187. Erro do
+  planejador (evidência escrita à mão). **Adendo 1 liberado em 04/12/2026**
+  (`claude/derivativos/cards/DL4-PR04_ADENDO_1.md`; anexos `*_AD1_*` no mesmo local, SHA-256
+  conferidos lá; os anexos sem `AD1` ficam sem efeito): errata do §5; P-1 (`alterar` não
+  engole defeito do motor), P-2 (o `try` do script cobre só a abertura), P-3 (provisório
+  exclusivo), P-4 (NFD e número só com dígitos ASCII) no protótipo; P-5 e P-6 nos testes.
+  Esperado: boleta 765; arquitetura 138; portão 11.791/16; tipagem 187 arquivos; vermelho 2
+  sobre `f453b4d` com 28 e 737; 86 mutantes. Nenhuma frase do terminal muda.
+- **Regra do planejador a partir do DL4-PR04:** toda linha de evidência do cartão é colada
+  da saída de um bloco do `verifica.sh`, com o nome do bloco; o que não está num bloco não
+  entra. Antes de liberar, reler a seção de recusas contra cada `except` do protótipo.
+- **Pendência nova, sem cartão:** seis erros de `mypy --strict` em
+  `tests/unit/derivatives/ticket/test_session.py`, anteriores ao PR #212; os testes estão
+  fora do portão de tipagem.
+- **PR #212 integrado em `41eed65` (04/12/2026), GO do revisor** na cabeça `cbfa7af`.
+  **O DL4-PR04 está fechado.** Falta a prova de uso de Francisco (§10 do cartão).
+- **Adendo 2 ao DL4-PR04 liberado em 04/12/2026**, pré-autorizado, antes do acompanhamento
+  por perna (`claude/derivativos/cards/DL4-PR04_ADENDO_2.md`; anexos `*_AD2_*` no mesmo
+  local, SHA-256 conferidos lá). Base `41eed65`, PR novo. B-1/B-2: versão e quantidade com
+  até 9 dígitos (duas linhas em `terminal.py`; número com milhares de dígitos derrubava o
+  terminal). L-1: TM17 (do teclado ao motor só chega `confirm` com `EXECUTE`) e
+  `test_terminal_has_no_side_door_to_a_decision` (sem `HumanDecision` montada à mão, sem
+  método de decisão do motor no script, sem `importlib`, `sys.modules`, `globals`, `vars`,
+  `exec`). L-2: dois casos no TM8. Esperado: boleta 768; arquitetura 140; portão 11.796/16;
+  tipagem 187 arquivos; vermelho 2 e 906 (boleta mais arquitetura); 30 mutantes.
+- **Lição do planejador (relatório de `cbfa7af`):** quando o assunto é quem pode decidir, o
+  teste prende o efeito (que decisões chegam ao motor), não só a grafia da chamada.
+- **Pendência nova, sem cartão (N-3):** validade absurda no roteiro com `--passos 1` abre o
+  terminal e estoura no primeiro `confirmar`, com rastro.
+- **PR #213 integrado em `baca4f5` (04/12/2026), GO do revisor** na cabeça `5f4e7cd`.
+  DL4-PR04 fechado com os dois adendos. **A corrida da lista negra por AST acabou** (o
+  revisor achou mais 15 variantes; defesa contra implementador malicioso é a revisão). Sem
+  adendo novo.
+- **DL4-PR05 liberado em 04/12/2026** (`claude/derivativos/cards/DL4-PR05_SUPERCARD.md`;
+  anexos em `reports/fase04/DL4-PR05/planejador/`, SHA-256 conferidos no local). Base
+  `baca4f5`, PR novo. Só leitura: visão no formato 4 (`pernas[i].execucao` com assinada,
+  executada, aberta, restante e preço médio; `ordens` com o rótulo do motor), painel
+  «Execução da versão N, por perna» na tela (sem CSS novo; as quatro telas de proposta com
+  os mesmos bytes), linhas de execução no terminal, sessão oficial nova `bova_parcial`
+  (200 por 200; a venda executa 100 e o roteiro cancela o resto) e as duas regras
+  estruturais do revisor (`backend/` não importa `scripts/`; `_play` uma vez, com o roteiro
+  de `_read`). Esperado: boleta 793; arquitetura 142; portão 11.823/16; tipagem 187
+  arquivos; vermelho 30 e 763; 48 mutantes. Tetos novos: `view.py` 350, `screen.py` 340,
+  `terminal.py` 155.
+- **L8, decisão de Francisco em aberto (§9.3 do DL4-PR05): como parar no meio.** Pelo
+  teclado hoje não há como; a prova de uso do M2 pede. Opções: (a) `cancelar <ordem>`, com
+  o teclado emitindo `CANCEL_ORDER`; (b) `pausar` e `retomar`; (c) nada pelo teclado.
+  Recomendação do planejador: (a). O cartão seguinte ao DL4-PR05 espera essa resposta.
+- **Pendência nova (O-2 do DL4-PR05):** depois de parada parcial, a curva do vencimento e o
+  custo continuam os da versão assinada; a tela avisa com frase fixa, mas não mostra o
+  resultado da posição executada.
+- **PR #214 integrado em `99a880a` (05/12/2026), GO do revisor** na cabeça `de245fe`.
+  DL4-PR05 fechado. Revisor: 79 blocos, 212 mutantes mortos, quatro lacunas de teste.
+- **Adendo 1 ao DL4-PR05 liberado em 05/12/2026**, pré-autorizado, só testes
+  (`claude/derivativos/cards/DL4-PR05_ADENDO_1.md`; anexos `*_AD1_*` em
+  `reports/fase04/DL4-PR05/planejador/`, SHA-256 conferidos no local). Base `99a880a`, PR
+  novo, só `test_screen.py`: S22 (M4, título com a versão confirmada 2), S23 (M7, ordem
+  expirada com o rótulo exato), S24 (M3, série escapada no painel), S25 (M2, terminal e
+  tela com os mesmos números). Esperado: boleta 803; arquitetura 142; portão 11.833/16; 11
+  mutantes, dos quais cinco sobrevivem na `main` de hoje e morrem com o adendo. Para o M2
+  o planejador não achou mutante vivo; o S25 entra como igualdade direta.
+- **PR #215 integrado em `65107da` (05/12/2026), GO do revisor** na cabeça `9093170`
+  (cabeça = base + patch do planejador, byte a byte; portão 11.833/16; 8 mutantes do
+  revisor, 8 derrubados). **DL4-PR05 encerrado.** O revisor retirou o achado M2 e a sugestão
+  de veto: tela e terminal usam o mesmo `num`; o §6 do Adendo 1 do DL4-PR04 é sobre a
+  entrada digitada. O revisor não rodou o `verifica.sh` do adendo (Mac fora do ar).
+- **L8 decidida por Francisco em 05/12/2026: (a) e (b), com sentido próprio.** (a)
+  cancelar: encerra o que está aberto e libera a tela e as reservas. (b) «pausar», nas
+  palavras dele: a boleta fica aguardando um critério (preço, spread, cotação) e ele recebe
+  um aviso quando o critério é atingido. **Leitura do planejador, a confirmar com ele:**
+  a (a) é o próximo cartão do M2 (`cancelar <ordem>` pelo teclado, decisão `CANCEL_ORDER`
+  presa à ordem; conferido no motor em `65107da`: o cancelamento confirmado libera a
+  reserva da ordem). A (b) como ele descreve **não é** o `pause`/`resume` do motor (pausa
+  sem critério, retomada por decisão, sem aviso): é o gatilho do M3 («avisa e prepara, não
+  opera»), que o motor já tem como `ARMED`/`TRIGGERED`. Fica no M3, não entra no M2. O Lab
+  não estima margem; o que o cancelamento libera são as reservas do simulador.
+- **Confirmado por Francisco em 05/12/2026:** a espera por critério com aviso fica no M3 e
+  **vale só antes de enviar, para a operação inteira**. Com uma perna já comprada ou
+  vendida, a outra é feita sem pausa: nada de espera por critério no meio da execução.
+  Não há regra nova de motor a pedir por isso. Ordem combinada: prova de uso do terminal
+  (em andamento, passo a passo no chat do planejador), depois o supercartão do
+  `cancelar <ordem>`.
+- **Prova de uso do terminal feita por Francisco em 05/12/2026** (roteiro do §10 do
+  DL4-PR04, `main` `65107da`, passo a passo no chat do planejador). Aceita: a confirmação
+  antiga foi recusada à vista nas duas formas («resumo divergente» e «versão divergente»),
+  a versão 3 confirmou e a boleta concluiu. Ressalva: a saída do terminal do último passo
+  não foi colada; o estado final veio da captura da tela. **Achado F-1:** a tela não se
+  atualiza sozinha; ele esqueceu de recarregar e a tela ao lado dizia «versão 2 · Pode
+  confirmar» com a versão 3 em execução. Cartão próprio, pequeno, depois do DL4-PR06.
+- **DL4-PR06 liberado em 05/12/2026** (`claude/derivativos/cards/DL4-PR06_SUPERCARD.md`;
+  anexos em `reports/fase04/DL4-PR06/planejador/`, SHA-256 conferidos no local). Base
+  `65107da`, PR novo. `cancelar <ordem>` pelo teclado: decisão `CANCEL_ORDER` presa à
+  ordem, segundo ponto de emissão no script; o terminal diz o desfecho («Cancelamento
+  confirmado» ou «não valeu: ela está «…»»). Afrouxa às claras três testes «só `EXECUTE`».
+  Medido: cancelar é pedido; se a ordem executa antes, a execução vale (cancelar a compra
+  viva da `bova_calmo` deixa compra executada 100 e venda nunca enviada). Esperado: boleta
+  811; arquitetura 142; portão 11.841/16; tipagem 187 arquivos; vermelho 21 e 790; 32
+  mutantes. Tetos: `terminal.py` 185, script 110. Fora: `pausar`/`retomar`, espera por
+  critério (M3), atualização da tela (F-1).
+- **PR #216 integrado em `1d63fd5` (05/12/2026), GO do revisor** na cabeça `0733e39`
+  (`claude/derivativos/RELATORIO_REVISOR_DL4-PR06_0733e39.md`). DL4-PR06 encerrado, salvo o
+  adendo de testes abaixo. Na `main`: boleta 811; arquitetura 142; portão 11.841/16; tipagem
+  187 arquivos.
+- **Adendo 1 ao DL4-PR06 liberado em 06/12/2026, só testes**
+  (`claude/derivativos/cards/DL4-PR06_ADENDO_1.md`; anexos em
+  `reports/fase04/DL4-PR06/planejador/`, SHA-256 conferidos no local). Base `1d63fd5`, PR
+  novo. Só `test_terminal.py`: TM24 a TM28 (seis testes). A1: recusa do simulador com a
+  ordem aberta e com a ordem parcial, e fechamento com o pedido em voo, dizem «não valeu»
+  com o rótulo certo. A2: o número da decisão anda mesmo na recusa do motor. A3: dois
+  cancelamentos em voo, cada frase no evento dela. Sem fita nova: os testes alteram cópia em
+  memória das fitas oficiais. Esperado: boleta 817; terminal 46; portão 11.847/16;
+  arquitetura 142; tipagem 187; 14 mutantes, vivos na `main` e derrubados com o adendo (o
+  `verifica.sh` roda os mutantes, bloco G).
+- **Medido no adendo, sem mudança:** a trava nunca tem duas ordens vivas (a venda só sai
+  com a compra inteira; cancelamento aceito encerra os envios). Depois de cancelamento
+  recusado pelo simulador, se a compra executa mais tarde a venda não é enviada: «Parada ·
+  montagem parcial». Mesma regra do motor que o TM20 fixa para a corrida perdida.
+- **Decisão em aberto para Francisco (trazida pelo revisor do DL4-PR06):** ordem em estado
+  incerto com cancelamento em voo seria dita «não valeu» e sairia da lista (§3.2 do cartão;
+  inalcançável hoje). Manter, ou trocar por «desfecho incerto» mantendo o pedido na lista.
+  Recomendação do planejador: trocar, no cartão que primeiro tornar o caso alcançável.
+- **Fila depois do Adendo 1 ao DL4-PR06:** F-1 (tela que se atualiza ou avisa que está
+  velha); visor de recibo com a prova de uso completa do M2; M3.
+- **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
+  terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
+- **Depois do DL4-PR05:** parar pelo teclado (conforme a L8); depois visor de recibo. Ao
+  sair do terminal o recibo não é gravado (cartão do visor).
+- **Decisões do planejador sobre as notas do revisor (vetáveis):** N-8 (rótulos da curva no
+  strangle) não se corrige agora; a regra do T3 é refeita quando entrar na tela estrutura
+  além da trava. N-7: largura com boletas grandes aceita como está. N-9: validador de perna
+  declarada na visão entra junto com o da curva.
+- **Regra de redação:** critério que depende do ambiente (navegador, fonte, serviços) é
+  escrito como propriedade, com o ambiente de referência dito; número exato só para o que
+  o código determina sozinho.
+- **Critério de integração, daqui em diante:** as falhas da base, medidas no mesmo
+  ambiente e comparadas pelos IDs; sem número fixo.
+- **Nota N-4 (nova, do planejador):** foto com vendida de duas proteções (borboleta) fica
+  inválida depois de qualquer execução que mexa numa asa ou na vendida, se os pares não
+  forem redeclarados. Anterior a estes cartões, sem venda declarada. Pendência.
+- **Pendência nova: rolagem coberta.** Vender série nova coberta por comprada que já está
+  na foto não existe no motor (medido em `531b57e`). Função nova, depois do M2.
+- **Regras de entrega (cobrança do revisor, §6 do relatório de `caa4dc0`):** anexos no
+  local combinado e com SHA conferido lá antes de liberar; cada regra nova atacada no
+  espelho e nas dimensões (pares, saldos das duas pontas, autorizações) pelo planejador;
+  portão Linux em Linux nativo ou `arm64`, nunca `amd64` emulado.
+- **Pendência (N-1 do revisor, duas vezes):** `reserve` e `confirm_buy` sem `admit`
+  contornam a admissão; sem caminho de produção. Cartão futuro: recusar, como o `settle_buy`.
+- **Trava de sequência:** o DL4-PR04 não começa antes do DL4-PR03E2. Entre o E1 e o E2 a
+  tela mostra a venda declarada sem o aviso de verificação que o Adendo 2 exige.
+- **Implementador:** PR em rascunho antes do primeiro commit; vermelho, depois verde;
+  `verifica.sh` no Mac e no contêiner, com a saída inteira na descrição do PR.
+- **Revisor:** além do cartão, três ataques pedidos no §8 (concorrência real; compra
+  rejeitada na boleta mista; venda coberta ganhando capacidade por causa de uma declarada).
+- **Risco aceito, registrado:** não há teto de idade; cotação de 24 h só avisa (decisão
+  assinada de 25/11/2026). Vai para o texto do Adendo 2.
+- **Consequência a conferir:** com a regra nova, a venda coberta deixa de esperar cotação
+  nova durante a execução (decisão D2 do cartão, vetável por Francisco).
+- **Francisco:** depois do GO, uma prova de uso só, nas três telas (18 de 18 na primeira
+  tentativa); ela vale também pela do DL4-PR03C. Commit do Adendo 2 à ADR-0024 antes do
+  DL4-PR03E; resposta à L2 antes do DL4-PR04.
+- **Planejador:** depois do GO, minuta do Adendo 2 e cartão DL4-PR03E.
+
+Pendências sem cartão: o recibo não registra confirmação sob cautela; o motor ignora o
+multiplicador do contrato em valores em reais (decidir antes do M4); validador da curva em
+`ExpiryView`; as 4 falhas de `tests/integration`; a docstring de `series_code`; a fonte do
+spread do DL4-PR07.
 
 ## Depois da Fase 3 — decisões de produto no simulador (D0) — EM ANDAMENTO
 
