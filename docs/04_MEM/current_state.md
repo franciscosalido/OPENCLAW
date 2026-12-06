@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-05 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). DL4-PR06 (`cancelar <ordem>` pelo teclado) liberado em 05/12/2026, aguarda implementador.
+**Última atualização:** 2026-12-06 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). Adendo 1 ao DL4-PR06 (só testes) liberado em 06/12/2026, aguarda implementador.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -344,8 +344,30 @@ de decisão antes de dado real (M4).
   811; arquitetura 142; portão 11.841/16; tipagem 187 arquivos; vermelho 21 e 790; 32
   mutantes. Tetos: `terminal.py` 185, script 110. Fora: `pausar`/`retomar`, espera por
   critério (M3), atualização da tela (F-1).
-- **Fila depois do DL4-PR06:** F-1 (tela que se atualiza ou avisa que está velha); visor de
-  recibo com a prova de uso completa do M2; M3.
+- **PR #216 integrado em `1d63fd5` (05/12/2026), GO do revisor** na cabeça `0733e39`
+  (`claude/derivativos/RELATORIO_REVISOR_DL4-PR06_0733e39.md`). DL4-PR06 encerrado, salvo o
+  adendo de testes abaixo. Na `main`: boleta 811; arquitetura 142; portão 11.841/16; tipagem
+  187 arquivos.
+- **Adendo 1 ao DL4-PR06 liberado em 06/12/2026, só testes**
+  (`claude/derivativos/cards/DL4-PR06_ADENDO_1.md`; anexos em
+  `reports/fase04/DL4-PR06/planejador/`, SHA-256 conferidos no local). Base `1d63fd5`, PR
+  novo. Só `test_terminal.py`: TM24 a TM28 (seis testes). A1: recusa do simulador com a
+  ordem aberta e com a ordem parcial, e fechamento com o pedido em voo, dizem «não valeu»
+  com o rótulo certo. A2: o número da decisão anda mesmo na recusa do motor. A3: dois
+  cancelamentos em voo, cada frase no evento dela. Sem fita nova: os testes alteram cópia em
+  memória das fitas oficiais. Esperado: boleta 817; terminal 46; portão 11.847/16;
+  arquitetura 142; tipagem 187; 14 mutantes, vivos na `main` e derrubados com o adendo (o
+  `verifica.sh` roda os mutantes, bloco G).
+- **Medido no adendo, sem mudança:** a trava nunca tem duas ordens vivas (a venda só sai
+  com a compra inteira; cancelamento aceito encerra os envios). Depois de cancelamento
+  recusado pelo simulador, se a compra executa mais tarde a venda não é enviada: «Parada ·
+  montagem parcial». Mesma regra do motor que o TM20 fixa para a corrida perdida.
+- **Decisão em aberto para Francisco (trazida pelo revisor do DL4-PR06):** ordem em estado
+  incerto com cancelamento em voo seria dita «não valeu» e sairia da lista (§3.2 do cartão;
+  inalcançável hoje). Manter, ou trocar por «desfecho incerto» mantendo o pedido na lista.
+  Recomendação do planejador: trocar, no cartão que primeiro tornar o caso alcançável.
+- **Fila depois do Adendo 1 ao DL4-PR06:** F-1 (tela que se atualiza ou avisa que está
+  velha); visor de recibo com a prova de uso completa do M2; M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
   terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
 - **Depois do DL4-PR05:** parar pelo teclado (conforme a L8); depois visor de recibo. Ao
