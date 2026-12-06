@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-06 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). DL4-MC01 (tipagem de `test_session.py`, só testes) liberado em 06/12/2026, aguarda implementador.
+**Última atualização:** 2026-12-06 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Fila sem cartão: a frente «Mesa» aguarda as decisões D-A, D-B e D-C de Francisco.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -382,7 +382,18 @@ de decisão antes de dado real (M4).
 - **Regra dos verificadores do planejador:** tipagem sempre a frio
   (`--cache-dir=/dev/null`); bloco de tipagem sobre teste só se o arquivo e o que ele
   importa de `tests/` estiverem limpos na base; número em bloco só depois de medido.
-- **Fila depois do DL4-MC01:** F-1 (tela que se atualiza ou avisa que está velha); visor de
+- **PR #218 integrado em `f37eede` (06/12/2026), GO do revisor** na cabeça `be838c2`
+  (`claude/derivativos/RELATORIO_REVISOR_DL4-MC01_be838c2.md`). DL4-MC01 encerrado; os 23
+  blocos deram zero no ambiente do revisor. Nenhum cartão liberado na fila.
+- **Frente proposta, sem cartão: a «Mesa»** (interface no modelo de interação do tastytrade;
+  pedido de Francisco em 06/12/2026). Blueprint em
+  `claude/derivativos/MESA_BLUEPRINT_2026-12-06.md`: cinco PRs (cadeia espelhada; página
+  única; servidor local de leitura; ações por clique; posições e recibo com a prova do M2).
+  **Aguarda três decisões de Francisco:** D-A (abrir agora, no lugar do F-1 e do visor de
+  recibo); D-B (servidor local com ações por clique, só biblioteca padrão e `127.0.0.1`;
+  reverte a L2 de 03/12 e pede ADR curto com commit dele); D-C (revisar antes de confirmar).
+  O planejador não copia a aparência do tastytrade, só o fluxo.
+- **Fila se D-A for «não»:** F-1 (tela que se atualiza ou avisa que está velha); visor de
   recibo com a prova de uso completa do M2; M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
   terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
