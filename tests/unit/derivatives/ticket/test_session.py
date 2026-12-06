@@ -2,6 +2,7 @@
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -191,7 +192,7 @@ def test_f1_external_reaches_both_tickets_in_affected_account() -> None:
     }
     assert s.facts.verify()
     s.finish()
-    summary = s.summary()
+    summary: dict[str, Any] = s.summary()
     assert summary["fatos_externos"] == {"eventos": 1, "hash": event.hash}
     assert summary["contas_bloqueadas"] == []
     for name in ("T1", "T2"):
@@ -253,7 +254,8 @@ def test_f3_external_id_is_global_and_time_independent() -> None:
 ])
 def test_f4_invalid_external_leaves_no_effect(field: str, value: object, reason: str) -> None:
     s, pos, draft, now = fact_session()
-    inputs = dict(account="sim", symbol="B", fact="f1", kind="exercise", quantity=4, now=now)
+    inputs: dict[str, Any] = dict(account="sim", symbol="B", fact="f1", kind="exercise",
+                                  quantity=4, now=now)
     inputs[field] = value
     with pytest.raises(SessionRefusal, match=reason):
         s.external(**inputs)
@@ -362,7 +364,8 @@ def test_g4_ticket_receipt_is_an_independent_snapshot() -> None:
     fresh = session.receipt("T1")
     assert fresh is not snapshot
     assert fresh.events == original
-    assert session.summary()["boletas"]["T1"]["recibo_eventos"] == 1
+    tickets: Any = session.summary()["boletas"]
+    assert tickets["T1"]["recibo_eventos"] == 1
     assert session.engine("T1") is engine
 
     decision = issue(Action.EXECUTE, ticket="T1", nonce="G4", preview=engine.preview,
