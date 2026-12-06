@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-06 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). Adendo 1 ao DL4-PR06 (só testes) liberado em 06/12/2026, aguarda implementador.
+**Última atualização:** 2026-12-06 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). DL4-MC01 (tipagem de `test_session.py`, só testes) liberado em 06/12/2026, aguarda implementador.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -366,8 +366,24 @@ de decisão antes de dado real (M4).
   incerto com cancelamento em voo seria dita «não valeu» e sairia da lista (§3.2 do cartão;
   inalcançável hoje). Manter, ou trocar por «desfecho incerto» mantendo o pedido na lista.
   Recomendação do planejador: trocar, no cartão que primeiro tornar o caso alcançável.
-- **Fila depois do Adendo 1 ao DL4-PR06:** F-1 (tela que se atualiza ou avisa que está
-  velha); visor de recibo com a prova de uso completa do M2; M3.
+- **PR #217 integrado em `7f179aa` (06/12/2026), GO do revisor** na cabeça `f7cae96`
+  (`claude/derivativos/RELATORIO_REVISOR_DL4-PR06_AD1_f7cae96.md`). DL4-PR06 encerrado com o
+  adendo. Na `main`: boleta 817; arquitetura 142; portão 11.847/16; tipagem 187 arquivos.
+  Defeito no verificador do planejador: o bloco de tipagem de `test_terminal.py` dava `=1`
+  no ambiente do revisor (seguia o `import` de `test_session.py`, com 6 erros antigos); no
+  do planejador dava `=0`, mesmas versões, causa não descoberta.
+- **DL4-MC01 liberado em 06/12/2026, só testes, um commit**
+  (`claude/derivativos/cards/DL4-MC01_MINICARTAO.md`; anexos em
+  `reports/fase04/DL4-MC01/planejador/`, SHA-256 conferidos no local). Base `7f179aa`. Zera
+  os 6 erros de tipagem de `test_session.py` com anotações (`Any`), sem `cast` nem
+  `type: ignore`; mesmas 57 afirmações e 29 testes. Com isso `test_session`, `test_view`,
+  `test_screen`, `test_terminal` e `test_bova_sessions` ficam limpos em modo estrito. Fora:
+  os outros 147 erros de tipagem em sete arquivos de teste da boleta (ninguém os importa).
+- **Regra dos verificadores do planejador:** tipagem sempre a frio
+  (`--cache-dir=/dev/null`); bloco de tipagem sobre teste só se o arquivo e o que ele
+  importa de `tests/` estiverem limpos na base; número em bloco só depois de medido.
+- **Fila depois do DL4-MC01:** F-1 (tela que se atualiza ou avisa que está velha); visor de
+  recibo com a prova de uso completa do M2; M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
   terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
 - **Depois do DL4-PR05:** parar pelo teclado (conforme a L8); depois visor de recibo. Ao
