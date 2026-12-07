@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-06 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Fila sem cartão: a frente «Mesa» aguarda as decisões D-A, D-B e D-C de Francisco.
+**Última atualização:** 2026-12-07 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). MESA-01 (cadeia espelhada, só leitura) liberado em 07/12/2026, aguarda implementador; minuta do ADR-0029 aguarda o commit de Francisco.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -385,16 +385,40 @@ de decisão antes de dado real (M4).
 - **PR #218 integrado em `f37eede` (06/12/2026), GO do revisor** na cabeça `be838c2`
   (`claude/derivativos/RELATORIO_REVISOR_DL4-MC01_be838c2.md`). DL4-MC01 encerrado; os 23
   blocos deram zero no ambiente do revisor. Nenhum cartão liberado na fila.
-- **Frente proposta, sem cartão: a «Mesa»** (interface no modelo de interação do tastytrade;
-  pedido de Francisco em 06/12/2026). Blueprint em
-  `claude/derivativos/MESA_BLUEPRINT_2026-12-06.md`: cinco PRs (cadeia espelhada; página
-  única; servidor local de leitura; ações por clique; posições e recibo com a prova do M2).
-  **Aguarda três decisões de Francisco:** D-A (abrir agora, no lugar do F-1 e do visor de
-  recibo); D-B (servidor local com ações por clique, só biblioteca padrão e `127.0.0.1`;
-  reverte a L2 de 03/12 e pede ADR curto com commit dele); D-C (revisar antes de confirmar).
-  O planejador não copia a aparência do tastytrade, só o fluxo.
-- **Fila se D-A for «não»:** F-1 (tela que se atualiza ou avisa que está velha); visor de
-  recibo com a prova de uso completa do M2; M3.
+- **Frente Mesa aberta por Francisco em 06/12/2026** (interface no fluxo de operação do
+  tastytrade, identidade visual do QUIMERA; blueprint em
+  `claude/derivativos/MESA_BLUEPRINT_2026-12-06.md`). Decisões dele: **D-A sim** (abre agora,
+  antes de fechar o M2; o aviso de tela desatualizada do F-1 vira critério de aceite do
+  MESA-03; o visor de recibo passa ao MESA-05). **D-B sim** (revê a L2: ações pela página no
+  simulador D0; servidor de biblioteca padrão, só `127.0.0.1`, replay e dado sintético;
+  primeiro leitura, depois ações; mesmo caminho de decisão e validação do terminal). **D-C
+  sim** (clique no bid prepara venda, no ask prepara compra, só montam rascunho; revisão
+  explícita com pernas, quantidades, preços-limite, custo ou crédito, risco, versão e resumo;
+  a confirmação vale para a proposta revisada; mudou, nova revisão; cancelar é ação explícita
+  que identifica a ordem). Pedido para o MESA-03: prova de uso com a atualização
+  interrompida, distinguindo «a tela parou de atualizar» de «a cotação desta perna está
+  antiga», preservando a regra da cotação antiga.
+- **MESA-00: minuta do ADR-0029 entregue a Francisco em 07/12/2026**
+  (`claude/derivativos/cards/ADR-0029_MINUTA_2026-12-06.md`; no Mac,
+  `reports/fase04/MESA-00/planejador/`). Aguarda o commit de autoria dele em
+  `docs/ADR/ADR-0029-mesa-d0-pagina-local.md`. MESA-03 em diante dependem dele.
+- **MESA-01 liberado em 07/12/2026** (`claude/derivativos/cards/MESA-01_SUPERCARD.md`;
+  anexos em `reports/fase04/MESA-01/planejador/`, SHA-256 conferidos no local). Base
+  `f37eede`. Cadeia espelhada de BOVA11, só leitura, página estática; não depende do
+  ADR-0029. Pacote novo `backend/derivatives/desk/` (visão e tela) e
+  `scripts/derivatives_desk_chain.py`. A visão consome a cadeia sintética publicada
+  (`quimera-derivatives-chain-v1`, `DEMO_TEST_DATA`) e recusa qualquer outra. Afrouxamento
+  às claras: uma aresta nova em `DEMO_EDGES` (script → CLI). Esperado: Mesa 74; arquitetura
+  150; boleta 817; portão 11.929/16; tipagem do portão 191 arquivos (o comando passa a
+  incluir o script novo); 66 mutantes derrubados; `verifica.sh` com 46 blocos (11 no
+  vermelho). Prova de uso: seis perguntas no §9 do cartão.
+- **Lacuna registrada para o MESA-02:** a cadeia sintética (séries `BOVAK…`/`BOVAW…`, foto
+  de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
+  sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
+  história.
+- **Fila da Mesa:** MESA-01 (liberado) → MESA-02 (página única) → MESA-03 (servidor de
+  leitura) → MESA-04 (ações por clique) → MESA-05 (posições, recibo e prova de uso do M2).
+  Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
   terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
 - **Depois do DL4-PR05:** parar pelo teclado (conforme a L8); depois visor de recibo. Ao
