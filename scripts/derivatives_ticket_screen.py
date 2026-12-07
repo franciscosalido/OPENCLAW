@@ -62,11 +62,13 @@ def main(argv: list[str] | None = None) -> int:
             now = datetime.fromisoformat(args.instante)
             _play(session, script, args.passos)
             session.advance_to(args.avanca_ate)
+            try:
+                session.engine(args.boleta)
+            except KeyError as exc:
+                raise ValueError("boleta não aberta neste ponto do roteiro") from exc
             page = render_ticket(ticket_view(session, args.boleta, now))
             with args.out.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(page)
-        except KeyError as exc:
-            raise ValueError("boleta não aberta neste ponto do roteiro") from exc
         except (OSError, OverflowError) as exc:
             raise ValueError(str(exc)) from exc
     except ValueError as exc:
