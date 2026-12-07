@@ -1,5 +1,7 @@
 """Fronteiras da Mesa D0 (MESA-01): só leitura, sem motor, sem rede, sem relógio."""
 import ast
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -12,7 +14,8 @@ SCRIPT = ROOT / "scripts/derivatives_desk_chain.py"
 PREFIX = "backend.derivatives."
 VIEW_MAY = {"collections", "datetime", "decimal", "typing", "pydantic"}
 SCREEN_MAY = {"datetime", "decimal", "html", "math", PREFIX + "desk.chain_view",
-              PREFIX + "ticket.screen"}
+              PREFIX + "format_pt"}
+FORMAT = ROOT / "backend/derivatives/format_pt.py"
 SCRIPT_MAY = {"argparse", "asyncio", "sys", "datetime", "pathlib", "loguru",
               PREFIX + "cli", PREFIX + "desk.chain_screen", PREFIX + "desk.chain_view"}
 
@@ -97,3 +100,37 @@ def test_script_asks_only_for_the_offline_fixture() -> None:
     assert isinstance(call.args[3], ast.Name) and call.args[3].id == "_no_clock"
     assert call.keywords == []
     assert "live" not in SCRIPT.read_text(encoding="utf-8")
+
+
+def _loaded(*modules: str) -> set[str]:
+    """Módulos do projeto que ficam carregados depois de importar os indicados, a frio."""
+    code = (f"import sys, {', '.join(modules)}\n"
+            "print('\\n'.join(sorted(m for m in sys.modules if m.startswith('backend.'))))")
+    done = subprocess.run([sys.executable, "-B", "-c", code], cwd=ROOT, capture_output=True,
+                          text=True, check=True)
+    return set(done.stdout.split())
+
+
+def test_importing_the_chain_modules_loads_nothing_of_the_ticket() -> None:
+    """Fronteira transitiva: a cadeia de leitura não carrega boleta, serviço nem MCP."""
+    loaded = _loaded(PREFIX + "desk.chain_screen", PREFIX + "desk.chain_view")
+    assert loaded == {"backend.derivatives", PREFIX + "desk", PREFIX + "desk.chain_screen",
+                      PREFIX + "desk.chain_view", PREFIX + "format_pt"}
+
+
+def test_the_chain_script_never_loads_the_ticket_engine_or_gate() -> None:
+    """O script carrega a CLI e o que ela compõe, mas nada da boleta."""
+    sys_path = "import sys; sys.path.insert(0, '.')\n"
+    code = (sys_path + "import scripts.derivatives_desk_chain\n"
+            "print('\\n'.join(sorted(m for m in sys.modules if m.startswith('backend.'))))")
+    done = subprocess.run([sys.executable, "-B", "-c", code], cwd=ROOT, capture_output=True,
+                          text=True, check=True)
+    loaded = set(done.stdout.split())
+    assert PREFIX + "cli" in loaded and PREFIX + "desk.chain_view" in loaded
+    assert not {name for name in loaded if name.startswith(PREFIX + "ticket")}
+
+
+def test_format_module_is_a_leaf_of_the_standard_library() -> None:
+    """O formato compartilhado só importa a biblioteca padrão; quem o usa não herda nada."""
+    assert _modules(FORMAT) == {"decimal"}
+    assert _loaded(PREFIX + "format_pt") == {"backend.derivatives", PREFIX + "format_pt"}

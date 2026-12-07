@@ -4,8 +4,10 @@ from pathlib import Path
 import pytest
 from loguru import logger
 
+from pydantic import ValidationError
+
 from backend.derivatives.desk.chain_screen import render_chain
-from backend.derivatives.desk.chain_view import chain_view
+from backend.derivatives.desk.chain_view import ChainView, chain_view
 from scripts import derivatives_desk_chain as script
 from tests.unit.derivatives.desk.test_chain_view import DATA
 
@@ -70,3 +72,31 @@ def test_sc4_the_clock_is_never_read() -> None:
     """O relógio entregue à cadeia sintética é uma armadilha, e ela nunca dispara."""
     with pytest.raises(RuntimeError, match="relógio consultado"):
         script._no_clock()
+
+
+def test_sc5_a_defect_is_not_dressed_as_a_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Erro que não é recusa nem falha de arquivo sobe com rastro; nada é gravado."""
+    args = ("--ativo", "BOVA11", "--vencimento", "2026-11-19", "--out",
+            str(tmp_path / "cadeia.html"))
+
+    def broken(*_: object, **__: object) -> ChainView:
+        return ChainView.model_validate({})
+
+    monkeypatch.setattr(script, "chain_view", broken)
+    with pytest.raises(ValidationError):
+        run(*args)
+    monkeypatch.undo()
+
+    def crash(_: ChainView) -> str:
+        raise RuntimeError("defeito de tela")
+
+    monkeypatch.setattr(script, "render_chain", crash)
+    with pytest.raises(RuntimeError, match="defeito de tela"):
+        run(*args)
+    monkeypatch.undo()
+    monkeypatch.setattr(script, "render_chain", lambda _: (_ for _ in ()).throw(ValueError("x")))
+    with pytest.raises(ValueError, match="x"):
+        run(*args)
+    assert list(tmp_path.iterdir()) == []
