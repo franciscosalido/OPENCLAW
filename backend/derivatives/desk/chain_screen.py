@@ -5,7 +5,7 @@ from html import escape
 from math import isfinite
 
 from backend.derivatives.desk.chain_view import ChainView, SideView, StrikeView
-from backend.derivatives.ticket.screen import ABSENT, STYLE_LABELS_PT, num
+from backend.derivatives.format_pt import ABSENT, STYLE_LABELS_PT, num
 
 READ_ONLY = ("Simulador local", "D0 · só leitura · nenhuma ordem sai desta máquina")
 UNKNOWN_STYLE = ("?", "Modalidade desconhecida")
@@ -22,7 +22,8 @@ _STYLE = (
     ".topo{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}"
     ".topo>div:first-child{flex:1;min-width:0}"
     ".meta{display:flex;flex-wrap:wrap;gap:.2rem 1.4rem;margin:.4rem 0 1rem;padding:0;"
-    "color:#5e6670;font-size:.87rem}.meta dt,.meta dd{display:inline;margin:0}"
+    "color:#5e6670;font-size:.87rem}.meta div{white-space:nowrap}"
+    ".meta dt,.meta dd{display:inline;margin:0}"
     ".meta dd{color:#1a1d21;font-weight:600}"
     ".destino{display:grid;padding:.5rem .9rem;border:2px dashed #5e6670;background:#fff;"
     "min-width:15rem}.destino strong{font-size:1.05rem}.destino span{font-size:.8rem;color:#5e6670}"
@@ -67,7 +68,7 @@ def _tag(tag: str, field: str, text: str, classes: str = "") -> str:
 
 
 def _item(field: str, label: str, text: str) -> str:
-    return f"<dt>{escape(label)}</dt>" + _tag("dd", field, text)
+    return f"<div><dt>{escape(label)}</dt>" + _tag("dd", field, text) + "</div>"
 
 
 def _series(field: str, side: SideView, classes: str) -> str:
