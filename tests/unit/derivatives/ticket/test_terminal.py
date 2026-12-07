@@ -877,3 +877,27 @@ def test_tm28_two_cancels_in_flight_each_get_their_own_outcome_once(
     assert desk.revoked == [(typed[0], 2), (typed[1], 3)]
     assert [(row.signed, row.executed, row.live) for row in desk.session.engine("T1").legs()] == [
         (100, 40, 0), (100, 100, 0)]
+
+
+def test_tm29_the_watcher_gets_each_view_right_after_the_screen_is_redrawn(
+    tmp_path: Path,
+) -> None:
+    """Quem observa recebe a mesma visão que a tela acabou de mostrar, uma por redesenho."""
+    tela = tmp_path / "tela.html"
+    seen: list[tuple[TicketView, bool]] = []
+
+    def watch(view: TicketView) -> None:
+        seen.append((view, tela.read_text(encoding="utf-8") == render_ticket(view)))
+
+    said: list[str] = []
+    code = main(["--replay", str(FIXTURES / "bova_calmo.replay.json"),
+                 "--roteiro", str(FIXTURES / "bova_calmo.roteiro.json"), "--passos", "1",
+                 "--avanca-ate", "2", "--boleta", "T1", "--instante", "2026-11-25T14:00:02Z",
+                 "--tela", str(tela)],
+                lines=iter(["avancar", "ajuda", "alterar limite 205", "sair"]),
+                say=said.append, watch=watch)
+    assert code == 0 and [same for _, same in seen] == [True, True, True]
+    assert [(view.versao, view.instante.second) for view, _ in seen] == [(1, 2), (1, 4), (2, 4)]
+    heads = [text.rsplit(" · ", 1)[0] for text in said if text.startswith("T1 · ")]
+    assert heads == [f"T1 · Proposta · versão {view.versao} · resumo {view.resumo[:12]} · "
+                     f"25/11/2026 14:00:{view.instante.second:02d} UTC" for view, _ in seen]

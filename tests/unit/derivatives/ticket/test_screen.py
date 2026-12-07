@@ -444,16 +444,9 @@ def test_s10c_a_missing_ticket_is_named_and_a_defect_rises_with_its_trace(
 ) -> None:
     """Boleta ausente tem motivo próprio; erro de dentro da visão ou da tela não vira recusa."""
     said: list[str] = []
-    sink = logger.add(lambda message: said.append(message.record["message"]), level="ERROR",
+    sink = logger.add(lambda message: said.append(message.record["message"]), level="INFO",
                       filter="scripts.derivatives_ticket_screen")
     out = tmp_path / "tela.html"
-    try:
-        args = list(SHOT)
-        args[args.index("--boleta") + 1] = "T9"
-        assert main([*args, "--out", str(out)]) == 2
-    finally:
-        logger.remove(sink)
-    assert said == ["Tela não gerada: boleta não aberta neste ponto do roteiro"]
 
     def broken(*_: object, **__: object) -> None:
         raise KeyError("defeito")
@@ -461,16 +454,24 @@ def test_s10c_a_missing_ticket_is_named_and_a_defect_rises_with_its_trace(
     def bad_session(self: ReplaySession, ticket: str) -> None:
         raise RuntimeError("defeito")
 
-    for name in ("ticket_view", "render_ticket"):
-        with monkeypatch.context() as patch:
-            patch.setattr(f"scripts.derivatives_ticket_screen.{name}", broken)
-            with pytest.raises(KeyError, match="defeito") as caught:
-                main([*SHOT, "--out", str(out)])
-            assert caught.value.__cause__ is None
-    monkeypatch.setattr(ReplaySession, "engine", bad_session)
-    with pytest.raises(RuntimeError, match="defeito"):
-        main([*SHOT, "--out", str(out)])
-    assert list(tmp_path.iterdir()) == []
+    try:
+        args = list(SHOT)
+        args[args.index("--boleta") + 1] = "T9"
+        assert main([*args, "--out", str(out)]) == 2
+        assert said == ["Tela não gerada: boleta não aberta neste ponto do roteiro"]
+        said.clear()
+        for name in ("ticket_view", "render_ticket"):
+            with monkeypatch.context() as patch:
+                patch.setattr(f"scripts.derivatives_ticket_screen.{name}", broken)
+                with pytest.raises(KeyError, match="defeito") as caught:
+                    main([*SHOT, "--out", str(out)])
+                assert caught.value.__cause__ is None
+        monkeypatch.setattr(ReplaySession, "engine", bad_session)
+        with pytest.raises(RuntimeError, match="defeito"):
+            main([*SHOT, "--out", str(out)])
+    finally:
+        logger.remove(sink)
+    assert said == [] and list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize("steps,seq,clock", [("3", "6", "14:00:25"), ("-1", "4", "14:00:22")])

@@ -29,6 +29,15 @@ SCRIPT_MAY = {"argparse", "asyncio", "sys", "datetime", "pathlib", "loguru",
 PAGE_SCRIPT_MAY = SCRIPT_MAY | {
     "config", "scripts", PREFIX + "desk.page", PREFIX + "ticket.replay",
     PREFIX + "ticket.session", PREFIX + "ticket.view"}
+SERVER_SCRIPT = ROOT / "scripts/derivatives_desk_server.py"
+BOARD_MAY = {"base64", "hashlib", "html", "json", "threading"}
+SERVER_MAY = {"http", "typing", "loguru", PREFIX + "desk.board"}
+SERVER_SCRIPT_MAY = {
+    "argparse", "collections", "pathlib", "secrets", "sys", "threading", "loguru", "scripts",
+    PREFIX + "desk.board", PREFIX + "desk.chain_view", PREFIX + "desk.page",
+    PREFIX + "desk.server", PREFIX + "ticket.view"}
+SERVING = {"backend.derivatives", PREFIX + "desk", PREFIX + "desk.board",
+           PREFIX + "desk.server"}
 
 
 def _modules(path: Path) -> set[str]:
@@ -44,13 +53,15 @@ def _modules(path: Path) -> set[str]:
 def test_desk_package_is_exactly_the_chain_view_and_screen() -> None:
     """Módulo novo na Mesa precisa de regra própria aqui antes de entrar."""
     assert sorted(p.name for p in DESK.glob("*.py")) == [
-        "__init__.py", "chain_screen.py", "chain_view.py", "page.py"]
+        "__init__.py", "board.py", "chain_screen.py", "chain_view.py", "page.py", "server.py"]
     assert _modules(DESK / "__init__.py") == set()
 
 
 @pytest.mark.parametrize(("path", "allowed"), [
     (DESK / "chain_view.py", VIEW_MAY), (DESK / "chain_screen.py", SCREEN_MAY),
     (SCRIPT, SCRIPT_MAY), (DESK / "page.py", PAGE_MAY), (PAGE_SCRIPT, PAGE_SCRIPT_MAY),
+    (DESK / "board.py", BOARD_MAY), (DESK / "server.py", SERVER_MAY),
+    (SERVER_SCRIPT, SERVER_SCRIPT_MAY),
 ])
 def test_desk_imports_are_an_explicit_allowlist(path: Path, allowed: set[str]) -> None:
     """Cada arquivo da Mesa só importa o que a lista dele permite."""
@@ -67,7 +78,7 @@ def test_only_the_page_reads_the_ticket_and_nothing_in_the_desk_decides() -> Non
         allowed = set() if path.name != "page.py" else {
             PREFIX + "ticket.screen", PREFIX + "ticket.view"}
         assert ticket <= allowed, (path.name, sorted(ticket - allowed))
-    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT):
+    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT):
         text = path.read_text(encoding="utf-8")
         assert PREFIX + "ticket.gate" not in _modules(path)
         for word in DECIDING:
@@ -82,7 +93,7 @@ def test_ticket_never_imports_the_desk() -> None:
 
 def test_desk_has_no_wall_clock_no_print_and_no_writes_outside_the_script() -> None:
     """Sem relógio de parede, sem print; só o script abre arquivo, e só em modo exclusivo."""
-    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT):
+    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute):
@@ -184,3 +195,45 @@ def test_the_page_may_load_the_engine_to_read_and_the_chain_modules_still_may_no
     assert PREFIX + "ticket.view" in page and PREFIX + "ticket.screen" in page
     assert {name for name in page if not name.startswith(PREFIX + "ticket")} == CHAIN_ONLY | {
         PREFIX + "desk.page", PREFIX + "pricing", PREFIX + "pricing.expiry_payoff"}
+
+
+def _calls(path: Path, name: str) -> list[ast.Call]:
+    """Chamadas a uma função ou método com esse nome."""
+    return [node for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+            if isinstance(node, ast.Call) and name == (
+                node.func.id if isinstance(node.func, ast.Name) else
+                node.func.attr if isinstance(node.func, ast.Attribute) else None)]
+
+
+def test_serving_loads_nothing_of_the_ticket_the_chain_or_the_page() -> None:
+    """O quadro e o servidor só conhecem texto pronto: não carregam boleta, cadeia nem página."""
+    assert _loaded(PREFIX + "desk.server") == SERVING
+    assert _loaded(PREFIX + "desk.board") == SERVING - {PREFIX + "desk.server"}
+
+
+def test_only_the_server_module_listens_and_only_on_loopback() -> None:
+    """Um único ponto abre porta, e o endereço é a constante do laço local."""
+    from backend.derivatives.desk import server
+
+    assert server.LOOPBACK == "127.0.0.1" and server.NAMES == ("127.0.0.1", "localhost")
+    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT):
+        listens = {"http", "socket", "socketserver", "asyncio"} & _modules(path)
+        assert listens == ({"http"} if path.name == "server.py" else
+                           {"asyncio"} if path in (SCRIPT, PAGE_SCRIPT) else set()), path.name
+        assert "0.0.0.0" not in path.read_text(encoding="utf-8"), path.name
+    (opened,) = _calls(DESK / "server.py", "ThreadingHTTPServer")
+    (address,) = opened.args[:1]
+    assert isinstance(address, ast.Tuple) and [
+        item.id for item in address.elts if isinstance(item, ast.Name)] == ["LOOPBACK", "port"]
+    assert _calls(SERVER_SCRIPT, "ThreadingHTTPServer") == []
+
+
+def test_the_server_reads_the_board_and_only_the_script_publishes() -> None:
+    """Quem serve nunca publica; quem publica é o script, a partir do que o terminal mostrou."""
+    assert [len(_calls(path, "publish")) for path in sorted(DESK.glob("*.py"))] == [
+        0, 0, 0, 0, 0, 0]
+    assert len(_calls(SERVER_SCRIPT, "publish")) == 2
+    source = (DESK / "server.py").read_text(encoding="utf-8")
+    assert "do_GET = do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = _reply" \
+        in source and source.count("def do_") == 0
+    assert len(_calls(DESK / "server.py", "answer")) == 1

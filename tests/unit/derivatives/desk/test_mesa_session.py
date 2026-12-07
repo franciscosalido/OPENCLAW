@@ -1,4 +1,4 @@
-"""Sessão oficial da Mesa: uma trava sobre as séries da cadeia sintética (MESA-02A)."""
+"""Sessões oficiais da Mesa sobre as séries da cadeia sintética (MESA-02A e MESA-03)."""
 import hashlib
 import json
 from datetime import UTC, datetime
@@ -17,14 +17,17 @@ NAME = "mesa_trava"
 FILES_SHA = {
     "mesa_trava.replay.json": "a955af85c97c3fcf7617c81b38330e50f762666eb45e05b3251a505e20ef5d60",
     "mesa_trava.roteiro.json": "c5383960e290b4445a3ad88d69a7b5741e18141a74605854d361068102f65492",
+    "mesa_antiga.replay.json": "63ebd0329c02cedff25f20a688c105de05c536f6bae1f20e4d9e3eca03e71c11",
+    "mesa_antiga.roteiro.json": "94ff26dbce8e672d9d22f82eae0a85b73ab3898598d0627a56c773f178bbdbb5",
 }
+OLD = "mesa_antiga"
 DIGEST = "fd1fa10e0dd41478b2a52e17d237a06c4e41f59042e6ae0ff9afd3aadee62d84"
 BUY, SELL = "BOVAK1500", "BOVAK1550"
 
 
-def loaded(kind: str) -> Any:
-    """A fita ou o roteiro da sessão, como JSON."""
-    return json.loads((FIXTURES / f"{NAME}.{kind}.json").read_text(encoding="utf-8"))
+def loaded(kind: str, name: str = NAME) -> Any:
+    """A fita ou o roteiro de uma sessão da Mesa, como JSON."""
+    return json.loads((FIXTURES / f"{name}.{kind}.json").read_text(encoding="utf-8"))
 
 
 def at(clock: str) -> datetime:
@@ -33,7 +36,7 @@ def at(clock: str) -> datetime:
 
 
 def test_ms1_the_session_files_are_fixed() -> None:
-    """Fita e roteiro da Mesa têm bytes fixados, como as outras sessões oficiais."""
+    """Fitas e roteiros da Mesa têm bytes fixados, como as outras sessões oficiais."""
     for name, expected in FILES_SHA.items():
         assert hashlib.sha256((FIXTURES / name).read_bytes()).hexdigest() == expected, name
     assert sorted(p.name for p in FIXTURES.glob("mesa_*")) == sorted(FILES_SHA)
@@ -125,3 +128,41 @@ def test_ms6_the_terminal_runs_the_session_from_the_keyboard(tmp_path: Path) -> 
     assert f"Ordens: T1:{BUY}:1, Ordem totalmente executada; T1:{SELL}:1, " \
            "Ordem totalmente executada." == said[-1]
     assert tela.read_text(encoding="utf-8").count(BUY) >= 1
+
+
+def test_ms7_the_old_quote_session_lives_in_the_same_world_as_the_chain() -> None:
+    """`mesa_antiga`: mesmas séries, mesmos preços e mesma proposta; só a fita é outra."""
+    chain = {row["symbol"]: row for row in DATA["rows"]}
+    events = loaded("replay", OLD)["events"]
+    assert [(e["seq"], e["ts"][-9:-1], e["symbol"]) for e in events] == [
+        (1, "20:00:01", BUY), (2, "20:00:02", SELL), (3, "20:00:10", BUY),
+        (4, "20:00:20", BUY), (5, "20:00:30", SELL), (6, "20:00:31", BUY)]
+    for event in events:
+        row = chain[event["symbol"]]
+        assert event["type"] == "quote" and event["phase"] == "CONTINUOUS"
+        assert (D(event["bid"]), D(event["ask"])) == (D(row["bid"]), D(row["ask"])), event
+    assert loaded("replay", OLD)["session_close"] == loaded("replay")["session_close"]
+    script, base = loaded("roteiro", OLD), loaded("roteiro")
+    assert script["positions"] == base["positions"]
+    assert script["decision_ttl_s"] == base["decision_ttl_s"] and len(script["steps"]) == 1
+    draft = dict(base["steps"][0]["draft"], quote_snapshot_id="mesa-antiga-2")
+    assert script["steps"] == [dict(base["steps"][0], draft=draft)]
+
+
+def test_ms8_one_leg_grows_old_warns_without_blocking_and_is_renewed() -> None:
+    """A venda passa do limite de idade no evento 4: avisa, não bloqueia; no 5, renova."""
+    session = official(OLD, 1)
+    story = []
+    for seq, clock in ((2, "20:00:03"), (3, "20:00:10"), (4, "20:00:20"), (5, "20:00:30"),
+                       (6, "20:00:31")):
+        session.advance_to(seq)
+        view = ticket_view(session, "T1", at(clock))
+        assert (view.rotulo, view.avanco.situacao, view.limite_idade_s) == (
+            "Proposta", "PODE_CONFIRMAR", 15.0)
+        story.append((view.mercado.nivel, *((leg.cotacao.idade_s, leg.guarda.motivos)
+                                            for leg in view.pernas if leg.cotacao)))
+    old = ("cotação antiga",)
+    assert story == [
+        ("OK", (2.0, ()), (1.0, ())), ("OK", (0.0, ()), (8.0, ())),
+        ("CAUTION", (0.0, ()), (18.0, old)), ("OK", (10.0, ()), (0.0, ())),
+        ("OK", (0.0, ()), (1.0, ()))]

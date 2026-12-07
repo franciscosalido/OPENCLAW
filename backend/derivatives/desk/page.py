@@ -19,6 +19,9 @@ _STYLE = (
 )
 
 
+DESK_STYLE = ""
+
+
 class DeskRefusal(ValueError):
     """A cadeia e a boleta recebidas não cabem na mesma página."""
 
@@ -55,3 +58,13 @@ def render_desk(chain: ChainView, ticket: TicketView) -> str:
         chain_items(chain, PREFIX), "</dl>", chain_table(chain, marks, PREFIX), outside,
         f'</section><section id="{TICKET_ID}">', ticket_body(ticket),
         "</section></body></html>\n"))
+
+
+def desk_title(chain: ChainView) -> str:
+    """Título da Mesa para a cadeia mostrada."""
+    return ""
+
+
+def desk_body(chain: ChainView, ticket: TicketView) -> str:
+    """Miolo da Mesa: navegação, cadeia com as pernas marcadas e a boleta."""
+    return ""
