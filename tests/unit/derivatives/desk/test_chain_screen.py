@@ -212,3 +212,28 @@ def test_cs10_the_page_is_static_closed_and_cannot_act() -> None:
     assert page.startswith('<!DOCTYPE html>\n<html lang="pt-BR">') and page.endswith("</html>\n")
     assert "não monta, não envia e não cancela ordem" in page
     assert render_chain(view) == page
+
+
+@pytest.mark.parametrize(("delta", "text", "red"), [
+    (-0.001, "0,00", False), (-0.004999, "0,00", False), (-0.005, "0,00", False),
+    (-0.0051, "-0,01", True), (-0.44, "-0,44", True), (0.004, "0,00", False),
+    (0.0, "0,00", False), (-0.0, "0,00", False), (0.56, "0,56", False),
+])
+def test_cs11_red_follows_the_number_shown_not_the_raw_delta(
+    delta: float, text: str, red: bool,
+) -> None:
+    """Vermelho só quando o número que aparece é negativo; «0,00» nunca fica vermelho."""
+    data = edited("BOVAK1500", greeks={"delta": delta})
+    fields = read(render_chain(chain_view(data)))
+    assert fields.text["linhas.25.call.delta"] == text
+    assert ("neg" in fields.classes["linhas.25.call.delta"]) is red
+
+
+def test_cs12_each_header_label_stays_with_its_value() -> None:
+    """Rótulo e valor do cabeçalho ficam num bloco só, que não se parte na quebra de linha."""
+    page = whole_page()
+    assert page.count("<div><dt>") == 6 and page.count("</dd></div>") == 6
+    assert ('<div><dt>Foto da cadeia</dt><dd data-campo="foto">05/11/2026 20:00:00 UTC</dd>'
+            "</div>") in page
+    assert '<div><dt>Strikes na tela</dt><dd data-campo="strikes">50 de 50</dd></div>' in page
+    assert ".meta div{white-space:nowrap}" in page

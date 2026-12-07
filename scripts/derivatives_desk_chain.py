@@ -33,14 +33,11 @@ def main(argv: list[str] | None = None) -> int:
         response = asyncio.run(run_chain(args.ativo, args.vencimento, "offline_fixture",
                                          _no_clock))
         if response.get("ok") is not True:
-            raise ValueError(f"cadeia sintética indisponível ({response.get('error')})")
+            raise ChainViewRefusal(f"cadeia sintética indisponível ({response.get('error')})")
         page = render_chain(chain_view(response.get("data"), around=args.strikes))
-        try:
-            with args.out.open("x", encoding="utf-8", newline="\n") as stream:
-                stream.write(page)
-        except OSError as exc:
-            raise ValueError(str(exc)) from exc
-    except (ChainViewRefusal, ValueError) as exc:
+        with args.out.open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(page)
+    except (ChainViewRefusal, OSError) as exc:
         logger.error("Cadeia não gerada: {}", exc)
         return 2
     logger.info("Cadeia gravada em {}", args.out)

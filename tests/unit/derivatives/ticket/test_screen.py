@@ -396,7 +396,8 @@ def test_s8_screen_module_reads_only_the_view() -> None:
             modules.add(node.module)
         elif isinstance(node, ast.Import):
             modules.update(alias.name for alias in node.names)
-    assert modules == {"datetime", "decimal", "html", "backend.derivatives.ticket.view",
+    assert modules == {"datetime", "decimal", "html", "backend.derivatives.format_pt",
+                       "backend.derivatives.ticket.view",
                        "backend.derivatives.ticket.screen_draw"}
     tree = ast.parse((ROOT / "backend/derivatives/ticket/screen_draw.py").read_text("utf-8"))
     drawn = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}

@@ -170,6 +170,8 @@ def test_cv8_a_strike_may_have_only_one_side() -> None:
 @pytest.mark.parametrize("change", [
     {"status": "LIVE_NOT_ACTIVATED"}, {"purpose": "production"}, {"provenance": "observed"},
     {"schema_version": "quimera-derivatives-chain-v2"}, {"provenance": None},
+    {"status": "demo_test_data"}, {"purpose": "TEST"}, {"provenance": "Synthetic"},
+    {"schema_version": "QUIMERA-DERIVATIVES-CHAIN-V1"}, {"purpose": " test"},
 ])
 def test_cv9_only_the_synthetic_demo_chain_is_accepted(change: Data) -> None:
     """Qualquer cadeia que não se declare demonstração sintética é recusada."""
@@ -227,3 +229,37 @@ def test_cv13_the_view_is_frozen_closed_and_leaves_the_input_alone() -> None:
         ChainView(**{**view.model_dump(), "formato": 2})
     assert module.CHAIN_VIEW_FORMAT == 1
     assert chain_view({**DATA, "campo_novo_do_contrato": 1}) == chain_view(DATA)
+
+
+def lacking(key: str, *path: str) -> Data:
+    """Cópia da cadeia sem a chave pedida: no cabeçalho, ou dentro da série BOVAK1500."""
+    data = copy.deepcopy(DATA)
+    target = data if path[0] == "header" else next(
+        r for r in data["rows"] if r["symbol"] == "BOVAK1500")
+    for step in path[1:]:
+        target = target[step]
+    del target[key]
+    return data
+
+
+@pytest.mark.parametrize("data", [
+    *(lacking(key, "row") for key in (
+        "symbol", "kind", "exercise_style", "strike", "bid", "ask", "last", "supported",
+        "greeks", "iv", "quality_flags")),
+    *(lacking(key, "header") for key in (
+        "as_of", "underlying", "expiry", "spot", "time_to_expiry", "rows")),
+    lacking("bid", "row", "iv"), lacking("ask", "row", "iv"),
+    lacking("sigma", "row", "iv", "bid"), lacking("sigma", "row", "iv", "ask"),
+    lacking("price", "header", "spot"), lacking("business_days", "header", "time_to_expiry"),
+])
+def test_cv14_a_missing_key_is_not_an_absent_value(data: Data) -> None:
+    """Chave que o contrato publica e não veio recusa a cadeia; só ``null`` é ausência."""
+    with pytest.raises(ChainViewRefusal, match=OFF_CONTRACT):
+        chain_view(data)
+
+
+def test_cv15_greeks_without_a_delta_leave_the_delta_absent() -> None:
+    """Gregas publicadas sem delta não derrubam a tela: o delta fica ausente."""
+    side = line(chain_view(edited("BOVAK1500", greeks={"gamma": 0.07})), "150.0").call
+    assert side.delta is None and side.vi_venda is not None
+    assert line(chain_view(edited("BOVAK1500", greeks={})), "150.0").call.delta is None

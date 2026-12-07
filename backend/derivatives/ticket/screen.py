@@ -1,23 +1,23 @@
 """Tela estática da boleta: só formata a visão; não calcula, não decide, não lê o motor."""
 from datetime import datetime
-from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, ROUND_HALF_EVEN, Context, Decimal
+from decimal import Decimal
 from html import escape
 
+from backend.derivatives.format_pt import ABSENT as ABSENT
+from backend.derivatives.format_pt import CENT as _CENT
+from backend.derivatives.format_pt import EXACT as _EXACT
+from backend.derivatives.format_pt import MAX_ADJUSTED as _MAX_ADJUSTED
+from backend.derivatives.format_pt import STYLE_LABELS_PT as STYLE_LABELS_PT
+from backend.derivatives.format_pt import num as num
 from backend.derivatives.ticket.screen_draw import curve, ruler
 from backend.derivatives.ticket.view import (
     STALE_QUOTE, Advance, ExpiryView, GuardView, LegView, Nature, TicketView, UnitPriceView,
 )
 
-_CENT = Decimal("0.01")
-_EXACT = Context(prec=MAX_PREC, Emin=MIN_EMIN, Emax=MAX_EMAX, capitals=1,
-                 rounding=ROUND_HALF_EVEN, clamp=0, flags=[], traps=[])
-_MAX_ADJUSTED = 15
 LEVEL_LABELS_PT = {"OK": "Sem aviso", "CAUTION": "Cautela", "BLOCKED": "Bloqueado"}
 PHASE_LABELS_PT = {"CONTINUOUS": "Contínuo", "AUCTION": "Leilão", "SUSPENDED": "Suspenso"}
 KIND_LABELS_PT = {"CALL": "Call", "PUT": "Put"}
-STYLE_LABELS_PT = {"AMERICAN": ("🇺🇸", "Americana"), "EUROPEAN": ("🇪🇺", "Europeia")}
 DESTINATIONS_PT = {"SIMULATED": ("Simulador local", "D0 · nenhuma ordem sai desta máquina")}
-ABSENT = "—"
 UNTRACKED = "sem cobertura rastreada"
 _STYLE = (
     "body{font:15px/1.45 system-ui,sans-serif;color:#1a1d21;background:#f5f6f4;"
@@ -62,21 +62,6 @@ _STYLE = (
     "border-bottom:1px solid #dce0e3}.resumo dd{text-align:right;font-weight:600}"
     ".nota,small{color:#5e6670;font-size:.82rem}.nota{margin:.4rem 0 0}"
 )
-
-
-def num(value: Decimal) -> str:
-    """Número pt-BR exato, com ao menos duas casas; fora da escala, o texto do motor."""
-    if value.is_zero():
-        return "0,00"
-    sign = "-" if value.is_signed() else ""
-    magnitude = value.copy_abs()
-    if value.adjusted() > _MAX_ADJUSTED:
-        return sign + _EXACT.to_sci_string(magnitude)
-    exponent = magnitude.as_tuple().exponent
-    if isinstance(exponent, int) and exponent > -2:
-        magnitude = magnitude.quantize(_CENT, context=_EXACT)
-    whole, fraction = format(magnitude, "f").split(".")
-    return f"{sign}{int(whole):,}".replace(",", ".") + "," + fraction
 
 
 def brl(value: Decimal) -> str:
