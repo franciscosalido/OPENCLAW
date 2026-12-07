@@ -99,4 +99,12 @@ def test_sc5_a_defect_is_not_dressed_as_a_refusal(
     monkeypatch.setattr(script, "render_chain", lambda _: (_ for _ in ()).throw(ValueError("x")))
     with pytest.raises(ValueError, match="x"):
         run(*args)
+    monkeypatch.undo()
+
+    def disk(_: ChainView) -> str:
+        raise OSError("disco de tela")
+
+    monkeypatch.setattr(script, "render_chain", disk)
+    with pytest.raises(OSError, match="disco de tela"):
+        run(*args)
     assert list(tmp_path.iterdir()) == []

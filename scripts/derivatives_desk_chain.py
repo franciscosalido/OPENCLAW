@@ -35,9 +35,13 @@ def main(argv: list[str] | None = None) -> int:
         if response.get("ok") is not True:
             raise ChainViewRefusal(f"cadeia sintética indisponível ({response.get('error')})")
         page = render_chain(chain_view(response.get("data"), around=args.strikes))
+    except ChainViewRefusal as exc:
+        logger.error("Cadeia não gerada: {}", exc)
+        return 2
+    try:
         with args.out.open("x", encoding="utf-8", newline="\n") as stream:
             stream.write(page)
-    except (ChainViewRefusal, OSError) as exc:
+    except OSError as exc:
         logger.error("Cadeia não gerada: {}", exc)
         return 2
     logger.info("Cadeia gravada em {}", args.out)

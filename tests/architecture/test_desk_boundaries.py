@@ -134,3 +134,32 @@ def test_format_module_is_a_leaf_of_the_standard_library() -> None:
     """O formato compartilhado só importa a biblioteca padrão; quem o usa não herda nada."""
     assert _modules(FORMAT) == {"decimal"}
     assert _loaded(PREFIX + "format_pt") == {"backend.derivatives", PREFIX + "format_pt"}
+
+
+RUN_THE_CHAIN = """
+import sys
+from backend.derivatives.desk.chain_screen import render_chain
+from backend.derivatives.desk.chain_view import chain_view
+side = {"exercise_style": "EUROPEAN", "strike": "150.00", "bid": "3.02", "ask": "3.09",
+        "last": None, "supported": True, "greeks": {"delta": 0.5},
+        "iv": {"bid": {"sigma": 0.21}, "ask": None}, "quality_flags": ["stale"]}
+data = {"schema_version": "quimera-derivatives-chain-v1", "status": "DEMO_TEST_DATA",
+        "purpose": "test", "provenance": "synthetic", "as_of": "2026-11-05T17:00:00-03:00",
+        "underlying": "BOVA11", "expiry": "2026-11-19", "spot": {"price": "150.0"},
+        "time_to_expiry": {"business_days": 10},
+        "rows": [{**side, "symbol": "BOVAK1500", "kind": "CALL"},
+                 {**side, "symbol": "BOVAW1500", "kind": "PUT", "supported": False},
+                 {**side, "symbol": "BOVAK1510", "kind": "CALL", "strike": "151.00"}]}
+page = render_chain(chain_view(data, around=1))
+assert page.count("<tr") == 4 and "cotação antiga" in page and "sem preço teórico" in page
+print("\\n".join(sorted(m for m in sys.modules if m.startswith("backend."))))
+"""
+
+
+def test_running_the_chain_loads_nothing_of_the_ticket() -> None:
+    """Fronteira por execução: montar e desenhar uma cadeia não carrega nada além da Mesa."""
+    done = subprocess.run([sys.executable, "-B", "-c", RUN_THE_CHAIN], cwd=ROOT,
+                          capture_output=True, text=True, check=True)
+    assert set(done.stdout.split()) == {
+        "backend.derivatives", PREFIX + "desk", PREFIX + "desk.chain_screen",
+        PREFIX + "desk.chain_view", PREFIX + "format_pt"}

@@ -1,0 +1,127 @@
+"""Sessão oficial da Mesa: uma trava sobre as séries da cadeia sintética (MESA-02A)."""
+import hashlib
+import json
+from datetime import UTC, datetime
+from decimal import Decimal as D
+from pathlib import Path
+from typing import Any
+
+from backend.derivatives.desk.chain_view import chain_view
+from backend.derivatives.ticket.view import ticket_view
+from tests.unit.derivatives.desk.test_chain_view import DATA, line
+from tests.unit.derivatives.ticket.test_session import FIXTURES
+from tests.unit.derivatives.ticket.test_terminal import play
+from tests.unit.derivatives.ticket.test_view import official
+
+NAME = "mesa_trava"
+FILES_SHA = {
+    "mesa_trava.replay.json": "a955af85c97c3fcf7617c81b38330e50f762666eb45e05b3251a505e20ef5d60",
+    "mesa_trava.roteiro.json": "c5383960e290b4445a3ad88d69a7b5741e18141a74605854d361068102f65492",
+}
+DIGEST = "fd1fa10e0dd41478b2a52e17d237a06c4e41f59042e6ae0ff9afd3aadee62d84"
+BUY, SELL = "BOVAK1500", "BOVAK1550"
+
+
+def loaded(kind: str) -> Any:
+    """A fita ou o roteiro da sessão, como JSON."""
+    return json.loads((FIXTURES / f"{NAME}.{kind}.json").read_text(encoding="utf-8"))
+
+
+def at(clock: str) -> datetime:
+    """Instante UTC do pregão sintético da cadeia."""
+    return datetime.fromisoformat(f"2026-11-05T{clock}+00:00")
+
+
+def test_ms1_the_session_files_are_fixed() -> None:
+    """Fita e roteiro da Mesa têm bytes fixados, como as outras sessões oficiais."""
+    for name, expected in FILES_SHA.items():
+        assert hashlib.sha256((FIXTURES / name).read_bytes()).hexdigest() == expected, name
+    assert sorted(p.name for p in FIXTURES.glob("mesa_*")) == sorted(FILES_SHA)
+
+
+def test_ms2_every_quote_on_the_tape_is_the_quote_on_the_chain() -> None:
+    """A fita e a cadeia contam a mesma história: mesma série, mesmo bid, mesmo ask."""
+    chain = {row["symbol"]: row for row in DATA["rows"]}
+    events = loaded("replay")["events"]
+    assert [(e["seq"], e["symbol"]) for e in events] == [
+        (1, BUY), (2, SELL), (3, BUY), (4, SELL)]
+    for event in events:
+        row = chain[event["symbol"]]
+        assert event["type"] == "quote" and event["phase"] == "CONTINUOUS"
+        assert (D(event["bid"]), D(event["ask"])) == (D(row["bid"]), D(row["ask"])), event
+    photo = datetime.fromisoformat(DATA["as_of"]).astimezone(UTC)
+    stamps = [datetime.fromisoformat(e["ts"]) for e in events]
+    assert stamps == sorted(stamps) and photo < stamps[0]
+    assert {stamp.date() for stamp in stamps} == {photo.date()}
+    assert stamps[-1] < datetime.fromisoformat(loaded("replay")["session_close"])
+
+
+def test_ms3_the_series_terms_are_the_terms_on_the_chain() -> None:
+    """Strike, tipo, modalidade, ativo e vencimento do roteiro são os da cadeia publicada."""
+    chain = {row["symbol"]: row for row in DATA["rows"]}
+    (position,) = loaded("roteiro")["positions"]
+    assert [h["symbol"] for h in position["holdings"]] == [BUY, SELL]
+    assert position["pairs"] == [[BUY, SELL]]
+    for holding in position["holdings"]:
+        row = chain[holding["symbol"]]
+        assert (D(holding["strike"]), holding["kind"], holding["style"]) == (
+            D(row["strike"]), row["kind"], row["exercise_style"])
+        assert (holding["underlying"], holding["expiry"]) == (
+            DATA["underlying"], DATA["expiry"])
+        assert (holding["balance"], holding["multiplier"]) == (0, 1)
+    view = chain_view(DATA, around=10)
+    assert line(view, "150.0").call.serie == BUY and line(view, "155.0").call.serie == SELL
+
+
+def test_ms4_the_ticket_is_a_call_debit_spread_at_the_chain_prices() -> None:
+    """Proposta: compra a 150 ao ask da cadeia, vende a 155 ao bid; pode confirmar."""
+    session = official(NAME, 1)
+    view = ticket_view(session, "T1", at("20:00:03"))
+    assert (view.estado, view.rotulo, view.versao, view.resumo) == (
+        "DRAFT", "Proposta", 1, DIGEST)
+    assert (view.avanco.situacao, view.avanco.motivo, view.foto_cotacao) == (
+        "PODE_CONFIRMAR", None, "mesa-trava-2")
+    assert [(leg.serie, leg.lado, leg.quantidade, leg.preco_limite, leg.modalidade,
+             leg.strike, leg.vencimento.isoformat()) for leg in view.pernas] == [
+        (BUY, "BUY", 100, D("3.09"), "EUROPEAN", D("150.00"), "2026-11-19"),
+        (SELL, "SELL", 100, D("1.05"), "EUROPEAN", D("155.00"), "2026-11-19")]
+    assert view.custo is not None and view.risco is not None
+    assert (view.custo.liquido_assinado, view.custo.natureza, view.custo.bruto_teto) == (
+        D("204.00"), "DEBITO", D("414.00"))
+    expiry = view.risco.vencimento
+    assert expiry is not None and view.risco.exposicao_montagem == D("309.00")
+    assert (expiry.pior_resultado, expiry.melhor_resultado, expiry.equilibrios) == (
+        D("-204.00"), D("296.00"), (D("152.04"),))
+    assert view.mercado.nivel == "OK" and view.ordens == ()
+
+
+def test_ms5_the_script_confirms_and_the_tape_fills_both_legs() -> None:
+    """Roteiro inteiro: confirma, a compra executa, a venda executa, boleta concluída."""
+    session = official(NAME, 2)
+    session.advance_to(4)
+    view = ticket_view(session, "T1", at("20:00:06"))
+    assert (view.estado, view.rotulo, view.resumo) == ("COMPLETED", "Concluída", DIGEST)
+    assert [(order.ordem, order.rotulo) for order in view.ordens] == [
+        (f"T1:{BUY}:1", "Ordem totalmente executada"),
+        (f"T1:{SELL}:1", "Ordem totalmente executada")]
+    done = [leg.execucao for leg in view.pernas]
+    assert all(row is not None for row in done)
+    assert [(row.assinada, row.executada, row.aberta, row.restante, row.preco_medio)
+            for row in done if row is not None] == [
+        (100, 100, 0, 0, D("3.0900")), (100, 100, 0, 0, D("1.0500"))]
+
+
+def test_ms6_the_terminal_runs_the_session_from_the_keyboard(tmp_path: Path) -> None:
+    """Pelo teclado: confirma a versão 1, avança duas vezes, e a boleta conclui."""
+    code, said, tela = play(tmp_path, NAME, 2, "20:00:03", f"confirmar 1 {DIGEST[:12]}",
+                            "avancar", "avancar", "sair", day="2026-11-05")
+    assert code == 0
+    assert said[1] == ("T1 · Proposta · versão 1 · resumo fd1fa10e0dd4 · "
+                       "05/11/2026 20:00:03 UTC · Pode confirmar")
+    states = [text for text in said if text.startswith("T1 · ")]
+    assert [text.split(" · ")[1] for text in states] == [
+        "Proposta", "Em execução", "Em execução", "Concluída"]
+    assert "Fita no evento 3." in said and "Fita no evento 4." in said
+    assert f"Ordens: T1:{BUY}:1, Ordem totalmente executada; T1:{SELL}:1, " \
+           "Ordem totalmente executada." == said[-1]
+    assert tela.read_text(encoding="utf-8").count(BUY) >= 1

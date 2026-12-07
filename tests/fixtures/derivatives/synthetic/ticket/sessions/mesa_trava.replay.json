@@ -1,0 +1,6 @@
+{"session_close":"2026-11-05T21:00:00Z","events":[
+{"seq":1,"ts":"2026-11-05T20:00:01Z","type":"quote","symbol":"BOVAK1500","bid":"3.02","bid_size":500,"ask":"3.09","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":2,"ts":"2026-11-05T20:00:02Z","type":"quote","symbol":"BOVAK1550","bid":"1.05","bid_size":500,"ask":"1.08","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":3,"ts":"2026-11-05T20:00:05Z","type":"quote","symbol":"BOVAK1500","bid":"3.02","bid_size":500,"ask":"3.09","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":4,"ts":"2026-11-05T20:00:06Z","type":"quote","symbol":"BOVAK1550","bid":"1.05","bid_size":500,"ask":"1.08","ask_size":500,"phase":"CONTINUOUS"}
+]}
