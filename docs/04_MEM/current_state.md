@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-07 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). PR #220 integrado em `0e8cbc9` (MESA-01, GO do revisor). Adendo 1 ao MESA-01 (fronteira transitiva e lacunas) liberado em 07/12/2026, aguarda implementador; ADR-0029 no PR #219, aguarda Francisco.
+**Última atualização:** 2026-12-07 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). PR #220 integrado em `0e8cbc9` (MESA-01, GO do revisor). PR #221 integrado em `9d37816` (Adendo 1 ao MESA-01, GO do revisor). MESA-02A (sessão oficial da Mesa) liberado em 07/12/2026, aguarda implementador; ADR-0029 no PR #219 e prova de uso do MESA-01 aguardam Francisco.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -430,7 +430,26 @@ de decisão antes de dado real (M4).
   65 dos 66 do cartão (o 66 não se aplica mais); `verifica.sh` com 53 blocos (11 no
   vermelho). Fora: página em 390 px (celular está fora da frente) e validação estrita
   (MESA-03, com o esquema JSON).
-- **Aviso para o MESA-02:** a fronteira transitiva vale para os módulos da cadeia; a página
+- **PR #221 integrado em `9d37816` (07/12/2026), GO do revisor** na cabeça `5bf4bad`
+  (`claude/derivativos/RELATORIO_REVISOR_MESA-01_AD1_5bf4bad.md`). N-1 fechado. Na `main`:
+  Mesa 114; arquitetura 153; boleta 817; portão 11.972/16; tipagem 192. Pedidos do revisor
+  para o MESA-02: fronteira por execução; dizer com teste quais módulos da Mesa podem
+  carregar o motor para ler e que nenhum emite decisão; estreitar o `except OSError`.
+- **MESA-02 dividido pelo planejador em 02A (sessão) e 02B (página única).**
+- **MESA-02A liberado em 07/12/2026** (`claude/derivativos/cards/MESA-02A_SUPERCARD.md`;
+  anexos em `reports/fase04/MESA-02A/planejador/`, SHA-256 conferidos no local). Base
+  `9d37816`. Sessão oficial nova `mesa_trava` (fita e roteiro): trava de alta com as séries
+  da cadeia sintética, `BOVAK1500` comprada a 3,09 e `BOVAK1550` vendida a 1,05, 100 de cada,
+  pregão sintético de 05/11/2026 logo depois da foto da cadeia; os preços da fita são os da
+  cadeia do começo ao fim. Débito 204,00; teto bruto 414,00; resumo `fd1fa10e0dd4…`. Testes
+  MS1 a MS6 prendem a coerência fita × cadeia. Carona do revisor: fronteira por execução e
+  `except OSError` só na gravação. Nada em `backend/`; nenhuma fita existente muda.
+  Esperado: Mesa 120; arquitetura 154; boleta 817; portão 11.979/16; tipagem 192; 16
+  mutantes; `verifica.sh` com 45 blocos (10 no vermelho).
+- **Lacuna registrada no MESA-02A:** cotação que se mexe na Mesa exige recalcular VI e delta
+  da cadeia a cada evento (passa pelo serviço de precificação); decisão de desenho para
+  depois do MESA-03.
+- **Aviso para o MESA-02B:** a fronteira transitiva vale para os módulos da cadeia; a página
   única vai precisar da visão da boleta, que carrega o motor. O cartão terá de dizer, com
   teste, quais módulos da Mesa podem carregar o motor para ler, e que nenhum emite decisão.
 - **Caminho escolhido pelo planejador para os dois mundos sintéticos (vetável):** fita
@@ -440,7 +459,7 @@ de decisão antes de dado real (M4).
   de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
   sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
   história.
-- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (liberado) → MESA-02 (página única) → MESA-03 (servidor de
+- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (liberado) → MESA-02B (página única) → MESA-03 (servidor de
   leitura) → MESA-04 (ações por clique) → MESA-05 (posições, recibo e prova de uso do M2).
   Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
