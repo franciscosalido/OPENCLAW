@@ -11,6 +11,7 @@ from backend.derivatives.desk.chain_view import ChainView, chain_view
 from backend.derivatives.desk.page import DeskRefusal, desk_marks, render_desk
 from backend.derivatives.ticket import gate
 from backend.derivatives.ticket.screen import TICKET_STYLE, render_ticket, ticket_body
+from backend.derivatives.ticket.session import ReplaySession
 from backend.derivatives.ticket.view import TicketView, ticket_view
 from scripts import derivatives_desk_page as script
 from tests.unit.derivatives.desk.test_chain_view import DATA
@@ -220,3 +221,88 @@ def test_pg11_an_unavailable_chain_is_a_refusal_with_its_code(
     assert run(*args, "--out", str(tmp_path / "mesa.html")) == (
         2, ["Mesa não gerada: cadeia sintética indisponível (DEMO_UNAVAILABLE)"])
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("defect", [KeyError, LookupError, ValueError, RuntimeError])
+@pytest.mark.parametrize("broken_name", ["ticket_view", "chain_view", "render_desk"])
+def test_pg12_a_defect_that_is_not_a_refusal_rises_with_its_trace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, defect: type[Exception], broken_name: str,
+) -> None:
+    """Só a boleta ausente e as duas recusas viram código 2; defeito de dentro sobe inteiro."""
+    def broken(*_: object, **__: object) -> None:
+        raise defect("defeito")
+
+    monkeypatch.setattr(script, broken_name, broken)
+    args = session_args("mesa_trava", 1, 2, "2026-11-05T20:00:03Z")
+    with pytest.raises(defect, match="defeito") as caught:
+        run(*args, "--out", str(tmp_path / "mesa.html"))
+    assert type(caught.value) is defect and caught.value.__cause__ is None
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_pg12b_only_a_missing_ticket_is_read_as_not_opened(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pergunta «a boleta existe?» só traduz a ausência; outro erro da sessão sobe."""
+    def broken(self: ReplaySession, ticket: str) -> None:
+        raise RuntimeError("defeito")
+
+    monkeypatch.setattr(ReplaySession, "engine", broken)
+    args = session_args("mesa_trava", 1, 2, "2026-11-05T20:00:03Z")
+    with pytest.raises(RuntimeError, match="defeito"):
+        run(*args, "--out", str(tmp_path / "mesa.html"))
+    assert list(tmp_path.iterdir()) == []
+
+
+def puts() -> TicketView:
+    """Boleta montada à mão: compra a put de 150,00 e vende a put de 145,00."""
+    buy, sell = ticket().pernas
+    return ticket().model_copy(update={"pernas": (
+        buy.model_copy(update={"serie": "BOVAW1500", "tipo": "PUT"}),
+        sell.model_copy(update={"serie": "BOVAW1450", "tipo": "PUT"}))})
+
+
+def test_pg13_a_put_leg_is_marked_on_the_put_side_and_never_vanishes() -> None:
+    """Perna de put marca a oferta do lado das puts; fora do corte, é nomeada."""
+    assert desk_marks(puts()) == {"BOVAW1500": ("ask", "Compra 100 a 3,09"),
+                                  "BOVAW1450": ("bid", "Venda 100 a 1,05")}
+    page = render_desk(chain(), puts())
+    fields = read(page)
+    assert fields.text["cadeia.linhas.10.put.serie"] == "BOVAW1500"
+    assert fields.text["cadeia.linhas.10.put.perna"] == "Compra 100 a 3,09"
+    assert fields.text["cadeia.linhas.0.put.perna"] == "Venda 100 a 1,05"
+    assert "marcada" in fields.classes["cadeia.linhas.10.put.ask"]
+    assert "marcada" in fields.classes["cadeia.linhas.0.put.bid"]
+    marked = sorted(name for name, classes in fields.classes.items() if "marcada" in classes)
+    assert marked == ["cadeia.linhas.0.put.bid", "cadeia.linhas.10.put.ask"]
+    assert sorted(name for name in fields.text if name.endswith(".perna")) == [
+        "cadeia.linhas.0.put.perna", "cadeia.linhas.10.put.perna"]
+    assert "cadeia.pernas_fora" not in fields.text
+    cut = read(render_desk(chain(2), puts()))
+    assert cut.text["cadeia.pernas_fora"] == (
+        "Pernas da boleta fora dos strikes mostrados: BOVAW1450.")
+    assert cut.text["cadeia.linhas.2.put.perna"] == "Compra 100 a 3,09"
+    assert [name for name, classes in cut.classes.items() if "marcada" in classes] == [
+        "cadeia.linhas.2.put.ask"]
+
+
+def test_pg14_hostile_text_from_either_view_leaves_the_page_escaped() -> None:
+    """Série fora do corte, nome e rótulo da boleta, ativo e aviso: tudo sai como texto."""
+    serie, name, label, asset, notice = '<b>&"', "<i>&", "<script>x</script>", "<u>&", "<em>&"
+    buy, sell = (leg.model_copy(update={"ativo": asset}) for leg in ticket().pernas)
+    view = ticket().model_copy(update={
+        "boleta": name, "rotulo": label, "aviso": notice,
+        "pernas": (buy, sell.model_copy(update={"serie": serie}))})
+    page = render_desk(chain().model_copy(update={"ativo": asset}), view)
+    fields = read(page)
+    assert fields.text["cadeia.pernas_fora"] == (
+        f"Pernas da boleta fora dos strikes mostrados: {serie}.")
+    assert ('Pernas da boleta fora dos strikes mostrados: &lt;b&gt;&amp;&quot;.</p>') in page
+    assert re.findall(r'<a href="#boleta">([^<]*)</a>', page) == [
+        "Boleta &lt;i&gt;&amp; · &lt;script&gt;x&lt;/script&gt;"]
+    assert "<title>Mesa · &lt;u&gt;&amp; · vencimento 19/11/2026</title>" in page
+    assert "<h2>Cadeia &lt;u&gt;&amp;</h2>" in page
+    assert fields.text["aviso"] == notice
+    assert '<p data-campo="aviso" class="aviso">&lt;em&gt;&amp;</p>' in page
+    for raw in ("<b>", "<i>", "<script", "<u>", "<em>"):
+        assert raw not in page, raw
