@@ -1,4 +1,5 @@
 """Tela estática da cadeia espelhada: só formata a visão; não calcula, não decide."""
+from collections.abc import Mapping
 from datetime import UTC
 from decimal import ROUND_HALF_EVEN, Decimal
 from html import escape
@@ -40,6 +41,24 @@ _STYLE = (
     "background:#ffd9a3}small{color:#5e6670}"
     "@media(max-width:700px){.topo{flex-direction:column}.destino{min-width:0;margin:0 0 1rem}}"
 )
+
+type Marks = Mapping[str, tuple[str, str]]
+GAP = ""
+
+
+def table_style(scope: str = "") -> str:
+    """Regras da tabela da cadeia; com escopo, valem só dentro do seletor dado."""
+    raise NotImplementedError("MESA-02B: esqueleto do passo vermelho")
+
+
+def chain_items(view: ChainView, prefix: str = "") -> str:
+    """Itens do cabeçalho da cadeia (rótulo e valor), para dentro de uma ``dl``."""
+    raise NotImplementedError("MESA-02B: esqueleto do passo vermelho")
+
+
+def chain_table(view: ChainView, marks: Marks | None = None, prefix: str = "") -> str:
+    """Tabela espelhada; ``marks`` leva, por série, a coluna a marcar e o texto da perna."""
+    raise NotImplementedError("MESA-02B: esqueleto do passo vermelho")
 
 
 def fixed(value: float | None, places: int, scale: int = 1) -> str:

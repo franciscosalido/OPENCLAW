@@ -264,6 +264,11 @@ def _execution_panel(view: TicketView) -> str:
         f'<p class="nota">{escape(SIGNED_ONLY)}</p></div></div>'))
 
 
+def ticket_body(view: TicketView) -> str:
+    """Miolo da boleta, do cabeçalho ao rodapé, sem o documento nem o aviso em volta."""
+    raise NotImplementedError("MESA-02B: esqueleto do passo vermelho")
+
+
 def render_ticket(view: TicketView) -> str:
     """Documento HTML autocontido da boleta, sem script, rede nem recurso externo."""
     cost = view.custo
@@ -319,3 +324,6 @@ def render_ticket(view: TicketView) -> str:
         "<p><small>Preços por unidade na tabela e na régua; reais no Custo e no Risco. ",
         "Tela gerada do replay. Não envia, não altera e não cancela ordem.",
         "</small></p></body></html>\n"))
+
+
+TICKET_STYLE = _STYLE
