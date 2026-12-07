@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+from loguru import logger
 
 from backend.derivatives.ticket import screen as screen_module
 from backend.derivatives.ticket.gate import Action, issue
@@ -435,6 +436,40 @@ def test_s10_script_refuses_bad_points_without_writing(option: str, value: str,
     args = list(SHOT)
     args[args.index(option) + 1] = value
     assert main([*args, "--out", str(tmp_path / "tela.html")]) == 2
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_s10c_a_missing_ticket_is_named_and_a_defect_rises_with_its_trace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Boleta ausente tem motivo próprio; erro de dentro da visão ou da tela não vira recusa."""
+    said: list[str] = []
+    sink = logger.add(lambda message: said.append(message.record["message"]), level="ERROR",
+                      filter="scripts.derivatives_ticket_screen")
+    out = tmp_path / "tela.html"
+    try:
+        args = list(SHOT)
+        args[args.index("--boleta") + 1] = "T9"
+        assert main([*args, "--out", str(out)]) == 2
+    finally:
+        logger.remove(sink)
+    assert said == ["Tela não gerada: boleta não aberta neste ponto do roteiro"]
+
+    def broken(*_: object, **__: object) -> None:
+        raise KeyError("defeito")
+
+    def bad_session(self: ReplaySession, ticket: str) -> None:
+        raise RuntimeError("defeito")
+
+    for name in ("ticket_view", "render_ticket"):
+        with monkeypatch.context() as patch:
+            patch.setattr(f"scripts.derivatives_ticket_screen.{name}", broken)
+            with pytest.raises(KeyError, match="defeito") as caught:
+                main([*SHOT, "--out", str(out)])
+            assert caught.value.__cause__ is None
+    monkeypatch.setattr(ReplaySession, "engine", bad_session)
+    with pytest.raises(RuntimeError, match="defeito"):
+        main([*SHOT, "--out", str(out)])
     assert list(tmp_path.iterdir()) == []
 
 

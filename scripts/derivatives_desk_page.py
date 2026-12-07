@@ -43,9 +43,10 @@ def main(argv: list[str] | None = None) -> int:
         _play(session, _read(args.roteiro), args.passos)
         session.advance_to(args.avanca_ate)
         try:
-            ticket = ticket_view(session, args.boleta, datetime.fromisoformat(args.instante))
+            session.engine(args.boleta)
         except KeyError as exc:
             raise DeskRefusal("boleta não aberta neste ponto do roteiro") from exc
+        ticket = ticket_view(session, args.boleta, datetime.fromisoformat(args.instante))
         leg = ticket.pernas[0]
         response = asyncio.run(run_chain(leg.ativo, leg.vencimento.isoformat(),
                                          "offline_fixture", _no_clock))
