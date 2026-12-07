@@ -19,7 +19,7 @@ PHASE_LABELS_PT = {"CONTINUOUS": "Contínuo", "AUCTION": "Leilão", "SUSPENDED":
 KIND_LABELS_PT = {"CALL": "Call", "PUT": "Put"}
 DESTINATIONS_PT = {"SIMULATED": ("Simulador local", "D0 · nenhuma ordem sai desta máquina")}
 UNTRACKED = "sem cobertura rastreada"
-_STYLE = (
+TICKET_STYLE = (
     "body{font:15px/1.45 system-ui,sans-serif;color:#1a1d21;background:#f5f6f4;"
     "margin:1.2rem auto;max-width:92rem;padding:0 1.2rem;font-variant-numeric:tabular-nums}"
     "h1{font-size:1.4rem;margin:0}h2{font-size:.95rem;margin:0 0 .5rem}"
@@ -266,11 +266,6 @@ def _execution_panel(view: TicketView) -> str:
 
 def ticket_body(view: TicketView) -> str:
     """Miolo da boleta, do cabeçalho ao rodapé, sem o documento nem o aviso em volta."""
-    raise NotImplementedError("MESA-02B: esqueleto do passo vermelho")
-
-
-def render_ticket(view: TicketView) -> str:
-    """Documento HTML autocontido da boleta, sem script, rede nem recurso externo."""
     cost = view.custo
     net = {Nature.DEBIT: "Paga no máximo ", Nature.CREDIT: "Recebe no mínimo ",
            Nature.ZERO: "Líquido zero: "}[cost.natureza] + brl(cost.liquido_assinado.copy_abs())
@@ -287,11 +282,6 @@ def render_ticket(view: TicketView) -> str:
     rows = "".join(_leg_row(i, leg) for i, leg in enumerate(view.pernas))
     title = f"Boleta {view.boleta} · {view.rotulo}"
     return "".join((
-        '<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8">',
-        '<meta http-equiv="Content-Security-Policy" ',
-        "content=\"default-src 'none'; style-src 'unsafe-inline'\">",
-        f"<title>{escape(title)}</title><style>{_STYLE}</style></head><body>",
-        _tag("p", "aviso", view.aviso, "aviso"),
         f'<div class="topo"><div><h1>{escape(title)}</h1><dl class="meta">',
         _item("boleta", "Boleta", view.boleta),
         _item("rotulo", "Estado", view.rotulo + (" · pausada" if view.pausada else "")),
@@ -323,7 +313,15 @@ def render_ticket(view: TicketView) -> str:
         "</dl></div><div><h2>Risco</h2><dl>", _risk_items(view), "</dl></div></div>",
         "<p><small>Preços por unidade na tabela e na régua; reais no Custo e no Risco. ",
         "Tela gerada do replay. Não envia, não altera e não cancela ordem.",
-        "</small></p></body></html>\n"))
+        "</small></p>"))
 
 
-TICKET_STYLE = _STYLE
+def render_ticket(view: TicketView) -> str:
+    """Documento HTML autocontido da boleta, sem script, rede nem recurso externo."""
+    title = f"Boleta {view.boleta} · {view.rotulo}"
+    return "".join((
+        '<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8">',
+        '<meta http-equiv="Content-Security-Policy" ',
+        "content=\"default-src 'none'; style-src 'unsafe-inline'\">",
+        f"<title>{escape(title)}</title><style>{TICKET_STYLE}</style></head><body>",
+        _tag("p", "aviso", view.aviso, "aviso"), ticket_body(view), "</body></html>\n"))
