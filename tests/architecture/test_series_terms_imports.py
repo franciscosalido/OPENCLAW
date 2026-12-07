@@ -33,9 +33,11 @@ DEMO_PATH = Path("backend/derivatives/service/american_demo.py")
 BUILDER_PATH = DEMO_PATH.with_name("demo_chain.py")
 MCP_PATH = Path("backend/derivatives/mcp/derivatives_server.py")
 CLI_PATH = Path("backend/derivatives/cli.py")
+DESK_CHAIN_PATH = Path("scripts/derivatives_desk_chain.py")  # MESA-01: lê a demo pela CLI
 DEMO_EDGES = {
     (DEMO_PATH, BRIDGE), (DEMO_PATH, REGISTRY), (BUILDER_PATH, _module(DEMO_PATH)),
     (MCP_PATH, _module(BUILDER_PATH)), (CLI_PATH, _module(MCP_PATH)),
+    (DESK_CHAIN_PATH, _module(CLI_PATH)),
 }
 
 
