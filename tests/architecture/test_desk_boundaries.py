@@ -13,11 +13,22 @@ DESK = ROOT / "backend/derivatives/desk"
 SCRIPT = ROOT / "scripts/derivatives_desk_chain.py"
 PREFIX = "backend.derivatives."
 VIEW_MAY = {"collections", "datetime", "decimal", "typing", "pydantic"}
-SCREEN_MAY = {"datetime", "decimal", "html", "math", PREFIX + "desk.chain_view",
-              PREFIX + "format_pt"}
+SCREEN_MAY = {"collections", "datetime", "decimal", "html", "math",
+              PREFIX + "desk.chain_view", PREFIX + "format_pt"}
+PAGE_MAY = {"html", PREFIX + "desk.chain_screen", PREFIX + "desk.chain_view",
+            PREFIX + "format_pt", PREFIX + "ticket.screen", PREFIX + "ticket.view"}
+PAGE_SCRIPT = ROOT / "scripts/derivatives_desk_page.py"
+CHAIN_ONLY = {"backend.derivatives", PREFIX + "desk", PREFIX + "desk.chain_screen",
+              PREFIX + "desk.chain_view", PREFIX + "format_pt"}
+READERS = ("chain_view.py", "chain_screen.py")  # nunca carregam nada da boleta
+DECIDING = ("HumanDecision", "issue(", ".confirm(", ".cancel(", ".propose(", ".edit(",
+            ".pause(", ".resume(", ".arm(", ".disarm(", ".discard(", "Action.")
 FORMAT = ROOT / "backend/derivatives/format_pt.py"
 SCRIPT_MAY = {"argparse", "asyncio", "sys", "datetime", "pathlib", "loguru",
               PREFIX + "cli", PREFIX + "desk.chain_screen", PREFIX + "desk.chain_view"}
+PAGE_SCRIPT_MAY = SCRIPT_MAY | {
+    "config", "scripts", PREFIX + "desk.page", PREFIX + "ticket.replay",
+    PREFIX + "ticket.session", PREFIX + "ticket.view"}
 
 
 def _modules(path: Path) -> set[str]:
@@ -33,33 +44,33 @@ def _modules(path: Path) -> set[str]:
 def test_desk_package_is_exactly_the_chain_view_and_screen() -> None:
     """Módulo novo na Mesa precisa de regra própria aqui antes de entrar."""
     assert sorted(p.name for p in DESK.glob("*.py")) == [
-        "__init__.py", "chain_screen.py", "chain_view.py"]
+        "__init__.py", "chain_screen.py", "chain_view.py", "page.py"]
     assert _modules(DESK / "__init__.py") == set()
 
 
 @pytest.mark.parametrize(("path", "allowed"), [
     (DESK / "chain_view.py", VIEW_MAY), (DESK / "chain_screen.py", SCREEN_MAY),
-    (SCRIPT, SCRIPT_MAY),
+    (SCRIPT, SCRIPT_MAY), (DESK / "page.py", PAGE_MAY), (PAGE_SCRIPT, PAGE_SCRIPT_MAY),
 ])
 def test_desk_imports_are_an_explicit_allowlist(path: Path, allowed: set[str]) -> None:
-    """A visão só conhece o contrato; a tela, a visão e o formato da boleta; o script, a CLI."""
+    """Cada arquivo da Mesa só importa o que a lista dele permite."""
     assert _modules(path) <= allowed, sorted(_modules(path) - allowed)
     for name in _imports(path):
         assert not any(name == item or name.startswith(item + ".") for item in FORBIDDEN), (
             path.name, name)
 
 
-def test_desk_never_reaches_the_engine_the_gate_or_a_decision() -> None:
-    """Nada na Mesa de leitura importa motor, portão, sessão, terminal, venue ou gatilho."""
-    acting = {"engine", "gate", "session", "terminal", "venue", "paper_venue", "trigger",
-              "sequencing", "replay", "receipt", "guards", "models", "state", "view", "digest"}
-    for path in (*DESK.glob("*.py"), SCRIPT):
-        for name in _imports(path):
-            parts = name.removeprefix(PREFIX + "ticket.").split(".")
-            assert not (name.startswith(PREFIX + "ticket.") and parts[0] in acting), (
-                path.name, name)
+def test_only_the_page_reads_the_ticket_and_nothing_in_the_desk_decides() -> None:
+    """Da boleta, só a página importa, e só a visão e a tela; ninguém emite decisão."""
+    for path in DESK.glob("*.py"):
+        ticket = {name for name in _modules(path) if name.startswith(PREFIX + "ticket")}
+        allowed = set() if path.name != "page.py" else {
+            PREFIX + "ticket.screen", PREFIX + "ticket.view"}
+        assert ticket <= allowed, (path.name, sorted(ticket - allowed))
+    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT):
         text = path.read_text(encoding="utf-8")
-        for word in ("HumanDecision", "issue(", ".confirm(", ".cancel(", ".propose("):
+        assert PREFIX + "ticket.gate" not in _modules(path)
+        for word in DECIDING:
             assert word not in text, (path.name, word)
 
 
@@ -71,7 +82,7 @@ def test_ticket_never_imports_the_desk() -> None:
 
 def test_desk_has_no_wall_clock_no_print_and_no_writes_outside_the_script() -> None:
     """Sem relógio de parede, sem print; só o script abre arquivo, e só em modo exclusivo."""
-    for path in (*DESK.glob("*.py"), SCRIPT):
+    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute):
@@ -83,23 +94,24 @@ def test_desk_has_no_wall_clock_no_print_and_no_writes_outside_the_script() -> N
         writes = [node.func.attr for node in ast.walk(tree) if isinstance(node, ast.Call)
                   and isinstance(node.func, ast.Attribute) and node.func.attr in {
                       "open", "write_text", "write_bytes", "mkdir", "unlink", "rename"}]
-        assert writes == (["open"] if path == SCRIPT else []), (path.name, writes)
-    (opened,) = [node for node in ast.walk(ast.parse(SCRIPT.read_text(encoding="utf-8")))
-                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                 and node.func.attr == "open"]
-    assert isinstance(opened.args[0], ast.Constant) and opened.args[0].value == "x"
+        assert writes == (["open"] if path in (SCRIPT, PAGE_SCRIPT) else []), (
+            path.name, writes)
+        for opened in (node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                       and isinstance(node.func, ast.Attribute) and node.func.attr == "open"):
+            assert isinstance(opened.args[0], ast.Constant) and opened.args[0].value == "x"
 
 
-def test_script_asks_only_for_the_offline_fixture() -> None:
+@pytest.mark.parametrize("path", [SCRIPT, PAGE_SCRIPT])
+def test_script_asks_only_for_the_offline_fixture(path: Path) -> None:
     """A única chamada à CLI pede o provedor offline e entrega o relógio-armadilha."""
-    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
              and isinstance(node.func, ast.Name) and node.func.id == "run_chain"]
     (call,) = calls
     assert isinstance(call.args[2], ast.Constant) and call.args[2].value == "offline_fixture"
     assert isinstance(call.args[3], ast.Name) and call.args[3].id == "_no_clock"
     assert call.keywords == []
-    assert "live" not in SCRIPT.read_text(encoding="utf-8")
+    assert "live" not in path.read_text(encoding="utf-8")
 
 
 def _loaded(*modules: str) -> set[str]:
@@ -163,3 +175,12 @@ def test_running_the_chain_loads_nothing_of_the_ticket() -> None:
     assert set(done.stdout.split()) == {
         "backend.derivatives", PREFIX + "desk", PREFIX + "desk.chain_screen",
         PREFIX + "desk.chain_view", PREFIX + "format_pt"}
+
+
+def test_the_page_may_load_the_engine_to_read_and_the_chain_modules_still_may_not() -> None:
+    """Quem pode carregar o motor: só a página. A visão e a tela da cadeia seguem nos cinco."""
+    assert _loaded(*(PREFIX + "desk." + name[:-3] for name in READERS)) == CHAIN_ONLY
+    page = _loaded(PREFIX + "desk.page")
+    assert PREFIX + "ticket.view" in page and PREFIX + "ticket.screen" in page
+    assert {name for name in page if not name.startswith(PREFIX + "ticket")} == CHAIN_ONLY | {
+        PREFIX + "desk.page", PREFIX + "pricing", PREFIX + "pricing.expiry_payoff"}
