@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-07 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). PR #220 integrado em `0e8cbc9` (MESA-01, GO do revisor). PR #221 integrado em `9d37816` (Adendo 1 ao MESA-01, GO do revisor). PR #222 integrado em `8d14cad` (MESA-02A, GO do revisor). PR #223 integrado em `381e7bb` (MESA-02B, GO do revisor). PR #224 integrado em `798404a` (Adendo 1 ao MESA-02B, GO do revisor). Fila da Mesa parada em Francisco: ADR-0029 no PR #219 (trava o MESA-03) e provas de uso do MESA-01 e do MESA-02B aguardam Francisco.
+**Última atualização:** 2026-12-07 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). PR #220 integrado em `0e8cbc9` (MESA-01, GO do revisor). PR #221 integrado em `9d37816` (Adendo 1 ao MESA-01, GO do revisor). PR #222 integrado em `8d14cad` (MESA-02A, GO do revisor). PR #223 integrado em `381e7bb` (MESA-02B, GO do revisor). PR #224 integrado em `798404a` (Adendo 1 ao MESA-02B, GO do revisor). ADR-0029 integrado em `260ec52` (PR #219). MESA-03 (servidor local de leitura) liberado em 07/12/2026, aguarda implementador; provas de uso do MESA-01, do MESA-02B e, depois de integrado, do MESA-03 aguardam Francisco.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -487,7 +487,28 @@ de decisão antes de dado real (M4).
 - **Para o MESA-03 (notas do revisor do MESA-02B):** a página liga perna e cadeia só pelo
   nome da série, sem conferir tipo nem strike; série inexistente aparece como «fora dos
   strikes». Resolver quando cadeia e boleta vierem do mesmo servidor.
-- **MESA-03 depende do ADR-0029 (PR #219), ainda com Francisco.**
+- **ADR-0029 integrado em `260ec52` (PR #219, 07/12/2026).** Três requisitos de Francisco
+  para os próximos cartões: (1) dizer que só o D0 simulado deixa de ser restrito ao
+  terminal; (2) preservar todos os alertas e limites na confirmação da boleta; (3) testar
+  ações simultâneas e impedir confirmações duplicadas. O 1 vale para todo cartão; o 2 e o 3
+  são do MESA-04.
+- **MESA-03 liberado em 07/12/2026** (`claude/derivativos/cards/MESA-03_SUPERCARD.md`;
+  anexos em `reports/fase04/MESA-03/planejador/`, SHA-256 conferidos no local). Base
+  `260ec52`. O terminal continua decidindo; a página local só lê. Novos:
+  `backend/derivatives/desk/board.py` (quadro: último miolo publicado e documento vivo),
+  `backend/derivatives/desk/server.py` (biblioteca padrão, só `127.0.0.1`, só `GET`, confere
+  `Host`, `Origin` e `Sec-Fetch-Site`), `scripts/derivatives_desk_server.py` (`--porta`
+  obrigatória) e a sessão oficial `mesa_antiga` (uma perna passa do limite de idade e se
+  renova). A página nasce «TELA PARADA» e só fica «Ao vivo» enquanto o servidor responde
+  (3 s); cotação antiga continua na linha da perna. Primeira página com JavaScript (11
+  linhas, com resumo na política de conteúdo). O terminal ganha o gancho `watch`. Entram
+  L-a, L-b e a correção do PG13. Cortados, às claras e vetáveis: esquema JSON da visão e
+  validação estrita da cadeia. Esperado: Mesa 216; arquitetura 164; boleta 819; portão
+  12.087/16; tipagem do portão 197 arquivos (o comando passa a incluir o script do
+  servidor); 55 mutantes; `verifica.sh` com 67 blocos (15 no vermelho; um a menos sem
+  `NAVEGADOR=`). Prova de uso: seis perguntas no §10.
+- **Para o MESA-04:** segredo de sessão no primeiro `POST`; requisitos 2 e 3 de Francisco;
+  nota 4 do revisor do MESA-02B (perna ligada à cadeia só pelo nome da série).
 - **Lacuna registrada no MESA-02A:** cotação que se mexe na Mesa exige recalcular VI e delta
   da cadeia a cada evento (passa pelo serviço de precificação); decisão de desenho para
   depois do MESA-03.
@@ -501,7 +522,7 @@ de decisão antes de dado real (M4).
   de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
   sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
   história.
-- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (travado pelo ADR-0029, PR #219) (servidor de
+- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (liberado) (servidor de
   leitura) → MESA-04 (ações por clique) → MESA-05 (posições, recibo e prova de uso do M2).
   Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
