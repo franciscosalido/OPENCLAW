@@ -171,8 +171,72 @@ def test_sv8_a_real_request_from_outside_or_that_tries_to_act_gets_nothing(
         assert (status, body) == (403, b"") and "allow" not in headers
         assert headers["content-security-policy"].startswith("default-src 'none'")
     assert fetch(server, "GET", "/nada")[0] == 404
-    assert fetch(server, "BREW", "/")[0] == 501
+    assert fetch(server, "BREW", "/")[0] == 405
     assert desk.state() == before
     desk.publish("<section>dois</section>")
     assert json.loads(fetch(server, "GET", "/estado")[2]) == {
         "formato": 1, "marca": "s.2", "miolo": "<section>dois</section>"}
+
+
+def exchange(server: ThreadingHTTPServer, raw: bytes) -> tuple[str, dict[str, str], bytes]:
+    """Passa bytes crus pelo atendente: linha de estado, cabeçalhos em minúsculas e corpo."""
+    wire = Wire(raw)
+    server.RequestHandlerClass(wire, (LOOPBACK, 50000), server)
+    head, _, body = wire.sent.getvalue().partition(b"\r\n\r\n")
+    first, *lines = head.decode("iso-8859-1").split("\r\n")
+    return first, {name.lower(): value for name, value in (
+        line.split(": ", 1) for line in lines if ": " in line)}, body
+
+
+def closed(headers: dict[str, str]) -> bool:
+    """A resposta traz as proteções fixas do servidor."""
+    return (headers.get("content-security-policy") == CSP + "; frame-ancestors 'none'"
+            and headers.get("x-content-type-options") == "nosniff"
+            and headers.get("cache-control") == "no-store")
+
+
+@pytest.mark.parametrize("method", ["TRACE", "PROPFIND", "BREW", "get", "CONNECT"])
+def test_sv9_any_method_goes_through_the_rules(
+    running: tuple[Board, ThreadingHTTPServer], method: str,
+) -> None:
+    """Método sem tratador próprio também passa pelas regras: de fora 403, de dentro 405."""
+    desk, server = running
+    before = desk.state()
+    status, headers, body = fetch(server, method, "/estado", {"Host": "evil.example"})
+    assert (status, body) == (403, b"") and "allow" not in headers and closed(headers)
+    status, headers, body = fetch(server, method, "/estado")
+    assert (status, headers["allow"], body) == (405, "GET", b"") and closed(headers)
+    assert desk.state() == before
+
+
+@pytest.mark.parametrize("path", ["//estado", "//", "///", "//estado?x=1", "///estado"])
+def test_sv10_the_path_is_judged_as_it_arrived(
+    running: tuple[Board, ThreadingHTTPServer], path: str,
+) -> None:
+    """Barras iniciais repetidas não viram `/` nem `/estado`: 404, com as proteções."""
+    _, server = running
+    status, headers, body = fetch(server, "GET", path)
+    assert (status, body) == (404, b"") and closed(headers)
+
+
+@pytest.mark.parametrize("raw", [
+    b"GET / x HTTP/1.1\r\nHost: @\r\n\r\n",
+    b"GET / HTTP/x\r\nHost: @\r\n\r\n",
+    b"GET /" + b"a" * 70000 + b" HTTP/1.1\r\nHost: @\r\n\r\n",
+    b"GET / HTTP/1.1\r\n" + b"".join(b"X-%d: 1\r\n" % n for n in range(120)) + b"\r\n",
+    b"GET /\r\nHost: @\r\n\r\n",
+    b"GET /estado\r\n\r\n",
+    b"GET / HTTP/0.9\r\nHost: @\r\n\r\n",
+    b"GET /estado HTTP/0.9\r\nHost: @\r\n\r\n",
+    b"GET / HTTP/0.9\r\nX: " + b"a" * 70000 + b"\r\n\r\n",
+], ids=["palavra_a_mais", "versao_invalida", "caminho_longo", "cabecalhos_demais",
+        "http09_documento", "http09_estado", "versao_09_documento", "versao_09_estado",
+        "versao_09_cabecalho_longo"])
+def test_sv11_every_answer_the_handler_writes_is_closed(
+    running: tuple[Board, ThreadingHTTPServer], raw: bytes,
+) -> None:
+    """Pedido malformado, longo demais ou em HTTP/0.9: erro com linha de estado e proteções."""
+    desk, server = running
+    first, headers, body = exchange(server, raw.replace(b"@", f"127.0.0.1:{server.server_port}".encode()))
+    assert first.startswith("HTTP/1.") and int(first.split()[1]) >= 400
+    assert closed(headers) and desk.document() not in body and desk.state() not in body
