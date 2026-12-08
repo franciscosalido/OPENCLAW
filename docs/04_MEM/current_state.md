@@ -534,6 +534,22 @@ de decisão antes de dado real (M4).
   sandbox do Codex (lá o Chrome aborta com 134). Anotado, sem cartão: prazo por pedido e
   limite de conexões; `style-src 'unsafe-inline'`; servidor subir antes de o terminal
   validar `--tela`; separadores frouxos na linha de pedido; o 400 repetir o texto do pedido.
+- **MESA-03 Adendo 1 no Mac (08/12/2026): `STOP-G`, sem publicar.** Fora do sandbox, o
+  roteiro criou os commits locais `77c6dcb` (vermelho) e `6ccc26f` (verde) e parou com 83 de
+  84 blocos: a suíte deu 12.107 aprovados e 15 pulados, contra 12.106 e 16. Sem falha de
+  teste. Causa, do verificador do planejador: um dos 16 pulos
+  (`tests/unit/test_q18_qwen3_benchmark.py`, artefato
+  `evaluation/results/qdrant_118_qwen3_benchmark_summary.json`, ignorado pelo Git) só
+  acontece onde o arquivo falta; «16 pulados» vinha fixo desde o MESA-01. Reproduzido no
+  ensaio (arquivo criado: 12.107 e 15); a presença do arquivo no Mac é inferência.
+  **Revisão 4 do adendo:** `MESA-03_AD1_verifica_v4.sh` (bloco D por ambiente declarado,
+  cada pulo com nome; verde com 88 blocos) e `MESA-03_AD1_roteiro_v2.sh` (`MODO=retoma`:
+  não refaz commits, confere, roda o verde e publica), em
+  `reports/fase04/MESA-03/planejador/adendo1_v4/`. Ensaiado com oito falhas provocadas,
+  `retoma` e `confere` completos. **Regra para os próximos verificadores:** contagem de
+  pulados só entra em bloco com cada pulo dependente de máquina nomeado. Anotado, sem
+  cartão: `tests/unit/test_gateway1_proof_of_life.py` tem um teste de relógio (0,12 s) que
+  caiu uma vez em dez rodadas aqui.
 - **Para o MESA-04:** segredo de sessão no primeiro `POST`; requisitos 2 e 3 de Francisco;
   nota 4 do revisor do MESA-02B (perna ligada à cadeia só pelo nome da série).
 - **Lacuna registrada no MESA-02A:** cotação que se mexe na Mesa exige recalcular VI e delta
@@ -549,7 +565,7 @@ de decisão antes de dado real (M4).
   de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
   sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
   história.
-- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 revisão 3 liberado) (servidor de
+- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 revisão 4: retomar no Mac) (servidor de
   leitura) → MESA-04 (ações por clique) → MESA-05 (posições, recibo e prova de uso do M2).
   Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
