@@ -511,7 +511,7 @@ de decisão antes de dado real (M4).
   bloqueantes de gravidade baixa** (`claude/derivativos/RELATORIO_REVISOR_MESA-03_9530eb6.md`).
   B-1: método desconhecido recebia 501 da biblioteca padrão, sem passar por `answer` e sem
   proteção. B-2: `GET //estado` dava 200. Erro do cartão: as regras só foram testadas na
-  função pura, não pelo atendente. **Adendo 1, revisão 2, liberado em 08/12/2026**
+  função pura, não pelo atendente. **Adendo 1 liberado em 08/12/2026 (código na revisão 2)**
   (`claude/derivativos/cards/MESA-03_ADENDO_1.md`), com os patches do revisor na versão 2,
   aprovados sem ajuste: dois commits a mais no mesmo PR. A versão 1, que o planejador tinha
   aprovado, tinha um furo achado por revisor de contexto zero: `GET /estado HTTP/0.9`, com
@@ -522,7 +522,15 @@ de decisão antes de dado real (M4).
   valem: `reports/fase04/MESA-03/revisao-claude/9530eb6/adendo1_v2/` (os `MESA-03_AD1_*` de
   `planejador/` são da versão 1, superados). Esperado: Mesa 235; servidor 68; arquitetura
   164; boleta 819; portão 12.106/16; tipagem 197; mutantes 11 do adendo e 55 do cartão;
-  `MESA-03_AD1_verifica_v3.sh` com 84 blocos (17 no vermelho). O bloco G roda fora do
+  `MESA-03_AD1_verifica_v3.sh` com 84 blocos (17 no vermelho). **Revisão 3 do
+  adendo (08/12): só muda a forma de executar.** O bloco colado da revisão 2 tinha três
+  falhas de shell (lista em variável vira um argumento no zsh; `| tee` esconde a falha e o
+  bloco seguiria para o commit verde e o push; `exit` colado fecha o Terminal); o
+  planejador o repassou sem rodar. Substituído por `MESA-03_AD1_roteiro.sh`
+  (`…/revisao-claude/9530eb6/adendo1_v3/`, SHA `91922168…b234ee`), chamado por uma linha
+  que confere o SHA; `MODO=confere` no Linux. Não testado no bash 3.2 do macOS. **Regra
+  para os próximos cartões:** bloco para terminal é arquivo bash chamado por uma linha,
+  ensaiado com falhas provocadas antes de entregar. O bloco G roda fora do
   sandbox do Codex (lá o Chrome aborta com 134). Anotado, sem cartão: prazo por pedido e
   limite de conexões; `style-src 'unsafe-inline'`; servidor subir antes de o terminal
   validar `--tela`; separadores frouxos na linha de pedido; o 400 repetir o texto do pedido.
@@ -541,7 +549,7 @@ de decisão antes de dado real (M4).
   de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
   sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
   história.
-- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 revisão 2 liberado) (servidor de
+- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 revisão 3 liberado) (servidor de
   leitura) → MESA-04 (ações por clique) → MESA-05 (posições, recibo e prova de uso do M2).
   Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
