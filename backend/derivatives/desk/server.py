@@ -48,6 +48,8 @@ class _Handler(BaseHTTPRequestHandler):
     board: Board
     port: int
     timeout = 5
+    default_request_version = "HTTP/1.0"
+    raw_requestline: bytes
 
     def _reply(self) -> None:
         reply = answer(self.board, self.port, self.command, self.path,
@@ -57,12 +59,35 @@ class _Handler(BaseHTTPRequestHandler):
             logger.warning("Mesa: pedido de fora recusado")
         self.send_response(reply.status)
         for name, value in (("Content-Type", reply.kind), ("Content-Length", str(len(reply.body))),
-                            *FIXED_HEADERS, *((("Allow", "GET"),) if reply.status == 405 else ())):
+                            *((("Allow", "GET"),) if reply.status == 405 else ())):
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(reply.body)
 
-    do_GET = do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = _reply
+    def __getattr__(self, name: str) -> object:
+        """Todo método, até o que a biblioteca não conhece, passa pelas regras."""
+        if name.startswith("do_"):
+            return self._reply
+        raise AttributeError(name)
+
+    def parse_request(self) -> bool:
+        """Guarda o caminho como chegou; recusa HTTP/0.9, que não leva cabeçalho."""
+        words = str(self.raw_requestline, "iso-8859-1").split()
+        if len(words) == 2 or words[-1:] == ["HTTP/0.9"]:
+            self.command, self.requestline, self.request_version = "", "", "HTTP/1.0"
+            self.close_connection = True
+            self.send_error(400)
+            return False
+        if not super().parse_request():
+            return False
+        self.path = words[1]
+        return True
+
+    def end_headers(self) -> None:
+        """Toda resposta, inclusive erro da biblioteca, sai com as proteções fixas."""
+        for name, value in FIXED_HEADERS:
+            self.send_header(name, value)
+        super().end_headers()
 
     def version_string(self) -> str:
         return "mesa"

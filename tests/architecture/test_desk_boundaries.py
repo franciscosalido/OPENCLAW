@@ -234,6 +234,6 @@ def test_the_server_reads_the_board_and_only_the_script_publishes() -> None:
         0, 0, 0, 0, 0, 0]
     assert len(_calls(SERVER_SCRIPT, "publish")) == 2
     source = (DESK / "server.py").read_text(encoding="utf-8")
-    assert "do_GET = do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = _reply" \
-        in source and source.count("def do_") == 0
+    assert 'if name.startswith("do_"):\n            return self._reply' in source \
+        and source.count("def do_") == 0 and source.count("do_GET") == 0
     assert len(_calls(DESK / "server.py", "answer")) == 1
