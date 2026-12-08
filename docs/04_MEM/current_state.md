@@ -507,6 +507,20 @@ de decisão antes de dado real (M4).
   12.087/16; tipagem do portão 197 arquivos (o comando passa a incluir o script do
   servidor); 55 mutantes; `verifica.sh` com 67 blocos (15 no vermelho; um a menos sem
   `NAVEGADOR=`). Prova de uso: seis perguntas no §10.
+- **MESA-03: NO-GO do revisor na cabeça `9530eb6` do PR #225 (07/12/2026), com dois
+  bloqueantes de gravidade baixa** (`claude/derivativos/RELATORIO_REVISOR_MESA-03_9530eb6.md`).
+  B-1: método desconhecido recebia 501 da biblioteca padrão, sem passar por `answer` e sem
+  proteção. B-2: `GET //estado` dava 200. Erro do cartão: as regras só foram testadas na
+  função pura, não pelo atendente. **Adendo 1 liberado em 08/12/2026**
+  (`claude/derivativos/cards/MESA-03_ADENDO_1.md`), com os patches do revisor aprovados sem
+  ajuste: dois commits a mais no mesmo PR. `server.py` vai a 105 linhas (teto 110); SV8 muda
+  de 501 para 405 e o teste de fronteira troca a linha `do_GET = …` pelo encaminhamento por
+  `__getattr__`, às claras. Esperado: Mesa 232; servidor 65; arquitetura 164; boleta 819;
+  portão 12.103/16; tipagem 197; mutantes 8 do adendo e 55 do cartão;
+  `MESA-03_AD1_verifica.sh` (versão 2, substitui o do cartão) com 83 blocos (17 no
+  vermelho). O bloco G roda fora do sandbox do Codex (lá o Chrome aborta com 134).
+  Anotado, sem cartão: prazo por pedido e limite de conexões; `style-src 'unsafe-inline'`;
+  servidor subir antes de o terminal validar `--tela`.
 - **Para o MESA-04:** segredo de sessão no primeiro `POST`; requisitos 2 e 3 de Francisco;
   nota 4 do revisor do MESA-02B (perna ligada à cadeia só pelo nome da série).
 - **Lacuna registrada no MESA-02A:** cotação que se mexe na Mesa exige recalcular VI e delta
@@ -522,7 +536,7 @@ de decisão antes de dado real (M4).
   de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
   sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
   história.
-- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (liberado) (servidor de
+- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 liberado) (servidor de
   leitura) → MESA-04 (ações por clique) → MESA-05 (posições, recibo e prova de uso do M2).
   Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
