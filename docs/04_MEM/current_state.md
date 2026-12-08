@@ -511,16 +511,21 @@ de decisão antes de dado real (M4).
   bloqueantes de gravidade baixa** (`claude/derivativos/RELATORIO_REVISOR_MESA-03_9530eb6.md`).
   B-1: método desconhecido recebia 501 da biblioteca padrão, sem passar por `answer` e sem
   proteção. B-2: `GET //estado` dava 200. Erro do cartão: as regras só foram testadas na
-  função pura, não pelo atendente. **Adendo 1 liberado em 08/12/2026**
-  (`claude/derivativos/cards/MESA-03_ADENDO_1.md`), com os patches do revisor aprovados sem
-  ajuste: dois commits a mais no mesmo PR. `server.py` vai a 105 linhas (teto 110); SV8 muda
-  de 501 para 405 e o teste de fronteira troca a linha `do_GET = …` pelo encaminhamento por
-  `__getattr__`, às claras. Esperado: Mesa 232; servidor 65; arquitetura 164; boleta 819;
-  portão 12.103/16; tipagem 197; mutantes 8 do adendo e 55 do cartão;
-  `MESA-03_AD1_verifica.sh` (versão 2, substitui o do cartão) com 83 blocos (17 no
-  vermelho). O bloco G roda fora do sandbox do Codex (lá o Chrome aborta com 134).
-  Anotado, sem cartão: prazo por pedido e limite de conexões; `style-src 'unsafe-inline'`;
-  servidor subir antes de o terminal validar `--tela`.
+  função pura, não pelo atendente. **Adendo 1, revisão 2, liberado em 08/12/2026**
+  (`claude/derivativos/cards/MESA-03_ADENDO_1.md`), com os patches do revisor na versão 2,
+  aprovados sem ajuste: dois commits a mais no mesmo PR. A versão 1, que o planejador tinha
+  aprovado, tinha um furo achado por revisor de contexto zero: `GET /estado HTTP/0.9`, com
+  a versão escrita, devolvia o estado sem cabeçalho. Nada da versão 1 foi para o PR.
+  `server.py` vai a 108 linhas (teto 110); HTTP/0.9, em duas palavras ou escrito, é recusado
+  com 400 antes de chamar a biblioteca; SV8 muda de 501 para 405 e o teste de fronteira
+  troca a linha `do_GET = …` pelo encaminhamento por `__getattr__`, às claras. Anexos que
+  valem: `reports/fase04/MESA-03/revisao-claude/9530eb6/adendo1_v2/` (os `MESA-03_AD1_*` de
+  `planejador/` são da versão 1, superados). Esperado: Mesa 235; servidor 68; arquitetura
+  164; boleta 819; portão 12.106/16; tipagem 197; mutantes 11 do adendo e 55 do cartão;
+  `MESA-03_AD1_verifica_v3.sh` com 84 blocos (17 no vermelho). O bloco G roda fora do
+  sandbox do Codex (lá o Chrome aborta com 134). Anotado, sem cartão: prazo por pedido e
+  limite de conexões; `style-src 'unsafe-inline'`; servidor subir antes de o terminal
+  validar `--tela`; separadores frouxos na linha de pedido; o 400 repetir o texto do pedido.
 - **Para o MESA-04:** segredo de sessão no primeiro `POST`; requisitos 2 e 3 de Francisco;
   nota 4 do revisor do MESA-02B (perna ligada à cadeia só pelo nome da série).
 - **Lacuna registrada no MESA-02A:** cotação que se mexe na Mesa exige recalcular VI e delta
@@ -536,7 +541,7 @@ de decisão antes de dado real (M4).
   de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
   sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
   história.
-- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 liberado) (servidor de
+- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 revisão 2 liberado) (servidor de
   leitura) → MESA-04 (ações por clique) → MESA-05 (posições, recibo e prova de uso do M2).
   Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
