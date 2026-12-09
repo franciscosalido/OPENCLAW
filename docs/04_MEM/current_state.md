@@ -565,7 +565,22 @@ de decisão antes de dado real (M4).
   lacuna de teste, com reforço pronto em `adendo1_v5/pre_mesa04/` para ser o primeiro commit
   do MESA-04. **Regra para os próximos verificadores:** exportar `PYTHONPYCACHEPREFIX` para
   a pasta de logs e não casar caminho de arquivo em linha de pulo sem isso.
-- **Pré-plano do MESA-04 (do revisor):** `claude/derivativos/PRE_PLANO_MESA-04_2026-12-09.md`,
+- **PR #225 integrado em `94070f6` (09/12/2026): MESA-03 e Adendo 1 na `main`** (árvore
+  `61bc4bc`). Próximo: MESA-04, em dois PRs.
+- **MESA-04: decisões do planejador sobre o pré-cartão do revisor (09/12/2026)**, em
+  `claude/derivativos/cards/MESA-04_DECISOES_PLANEJADOR_2026-12-09.md`. Adotado: fila única
+  com executor único (sondada com o `Terminal` sem mudança), `POST /acao` com segredo em
+  cabeçalho, `Origin` obrigatório e marca do quadro. Achado ao conferir o código: o `montar`
+  exige a série na posição da conta e na fita, e as sessões de hoje só têm as duas da boleta.
+  Faltava no pré-cartão a revisão em dois passos antes de confirmar (D-C, item 6 do
+  ADR-0029). **Recorte: MESA-04A** (a página pede `alterar`, `confirmar`, `cancelar`,
+  `avancar`; não toca `ticket/`; foco preservado; revisão em dois passos) **e MESA-04B**
+  (`montar`, `edit_many`, sessão nova com mais séries). Vetável: o recorte, `avancar` pela
+  página, `viewport` fora. Os supercartões saem em chat novo.
+- **Depois da Mesa, na ordem já decidida:** MESA-05 (posições, recibo, prova de uso do M2),
+  M3, e só então dados reais em leitura (M4, degrau D1 do ADR-0024). FastAPI, Django, React
+  e TypeScript não estão autorizados (ADR-0029) e não têm cartão.
+- **Pré-plano do MESA-04 (do revisor), superado pela revisão 2:** `claude/derivativos/PRE_PLANO_MESA-04_2026-12-09.md`,
   com seis decisões e recomendação. Ainda não lido pelo planejador; só depois de o PR #225
   integrar.
 - **Para o MESA-04:** segredo de sessão no primeiro `POST`; requisitos 2 e 3 de Francisco;
