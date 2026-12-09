@@ -17,6 +17,7 @@ _STYLE = (
     "section{margin:0 0 1.6rem;scroll-margin-top:.6rem}"
     ".fora{margin:.5rem 0 0;font-size:.87rem;font-weight:600}" + GAP
 )
+DESK_STYLE = TICKET_STYLE + table_style(f"#{CHAIN_ID} ") + _STYLE
 
 
 class DeskRefusal(ValueError):
@@ -30,8 +31,13 @@ def desk_marks(ticket: TicketView) -> dict[str, tuple[str, str]]:
             for leg in ticket.pernas}
 
 
-def render_desk(chain: ChainView, ticket: TicketView) -> str:
-    """Documento HTML da Mesa: navegação, cadeia com as pernas marcadas e a boleta."""
+def desk_title(chain: ChainView) -> str:
+    """Título da Mesa para a cadeia mostrada."""
+    return f"Mesa · {chain.ativo} · vencimento {chain.vencimento:%d/%m/%Y}"
+
+
+def desk_body(chain: ChainView, ticket: TicketView) -> str:
+    """Miolo da Mesa: navegação, cadeia com as pernas marcadas e a boleta."""
     if any((leg.ativo, leg.vencimento) != (chain.ativo, chain.vencimento)
            for leg in ticket.pernas):
         raise DeskRefusal("a boleta e a cadeia são de ativos ou vencimentos diferentes")
@@ -40,18 +46,22 @@ def render_desk(chain: ChainView, ticket: TicketView) -> str:
     missing = [serie for serie in marks if serie not in shown]
     outside = (f'<p data-campo="{PREFIX}pernas_fora" class="fora cautela">Pernas da boleta fora '
                f'dos strikes mostrados: {escape(", ".join(missing))}.</p>') if missing else ""
-    title = f"Mesa · {chain.ativo} · vencimento {chain.vencimento:%d/%m/%Y}"
     label = f"Boleta {ticket.boleta} · {ticket.rotulo}"
     return "".join((
-        '<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8">',
-        '<meta http-equiv="Content-Security-Policy" ',
-        "content=\"default-src 'none'; style-src 'unsafe-inline'\">",
-        f"<title>{escape(title)}</title><style>{TICKET_STYLE}{table_style(f'#{CHAIN_ID} ')}",
-        f"{_STYLE}</style></head><body>",
-        f'<p data-campo="aviso" class="aviso">{escape(ticket.aviso)}</p>',
         f'<nav aria-label="Seções da Mesa"><a href="#{CHAIN_ID}">Cadeia</a>',
         f'<a href="#{TICKET_ID}">{escape(label)}</a></nav>',
         f'<section id="{CHAIN_ID}"><h2>Cadeia {escape(chain.ativo)}</h2><dl class="meta">',
         chain_items(chain, PREFIX), "</dl>", chain_table(chain, marks, PREFIX), outside,
-        f'</section><section id="{TICKET_ID}">', ticket_body(ticket),
-        "</section></body></html>\n"))
+        f'</section><section id="{TICKET_ID}">', ticket_body(ticket), "</section>"))
+
+
+def render_desk(chain: ChainView, ticket: TicketView) -> str:
+    """Documento HTML estático da Mesa: o aviso e o miolo, sem script."""
+    body = desk_body(chain, ticket)
+    return "".join((
+        '<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8">',
+        '<meta http-equiv="Content-Security-Policy" ',
+        "content=\"default-src 'none'; style-src 'unsafe-inline'\">",
+        f"<title>{escape(desk_title(chain))}</title><style>{DESK_STYLE}</style></head><body>",
+        f'<p data-campo="aviso" class="aviso">{escape(ticket.aviso)}</p>', body,
+        "</body></html>\n"))
