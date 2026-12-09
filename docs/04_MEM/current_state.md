@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-07 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). PR #220 integrado em `0e8cbc9` (MESA-01, GO do revisor). PR #221 integrado em `9d37816` (Adendo 1 ao MESA-01, GO do revisor). PR #222 integrado em `8d14cad` (MESA-02A, GO do revisor). PR #223 integrado em `381e7bb` (MESA-02B, GO do revisor). PR #224 integrado em `798404a` (Adendo 1 ao MESA-02B, GO do revisor). ADR-0029 integrado em `260ec52` (PR #219). MESA-03 (servidor local de leitura) liberado em 07/12/2026, aguarda implementador; provas de uso do MESA-01, do MESA-02B e, depois de integrado, do MESA-03 aguardam Francisco.
+**Última atualização:** 2026-12-09 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). PR #220 integrado em `0e8cbc9` (MESA-01, GO do revisor). PR #221 integrado em `9d37816` (Adendo 1 ao MESA-01, GO do revisor). PR #222 integrado em `8d14cad` (MESA-02A, GO do revisor). PR #223 integrado em `381e7bb` (MESA-02B, GO do revisor). PR #224 integrado em `798404a` (Adendo 1 ao MESA-02B, GO do revisor). ADR-0029 integrado em `260ec52` (PR #219). PR #225 integrado em `94070f6` (MESA-03 e Adendo 1). MESA-04A (a página pede ações) liberado em 09/12/2026, aguarda implementador; provas de uso do MESA-01, do MESA-02B e do MESA-03 aguardam Francisco. Decisão de Francisco em 09/12/2026: canal simulado permitido para a Helena (marco futuro, sem cartão).
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -577,6 +577,64 @@ de decisão antes de dado real (M4).
   `avancar`; não toca `ticket/`; foco preservado; revisão em dois passos) **e MESA-04B**
   (`montar`, `edit_many`, sessão nova com mais séries). Vetável: o recorte, `avancar` pela
   página, `viewport` fora. Os supercartões saem em chat novo.
+- **Reforço de testes do revisor conferido pelo planejador (D13):** o patch
+  `MESA-04_PRE_testes_servidor.patch` (`2dd6e9fe…e1c0f1`) aplica limpo em `94070f6`; servidor
+  73; 7 de 7 mutantes derrubados com ele, 7 de 7 vivos sem ele, controle inválido nos dois
+  (Linux aarch64, Python 3.12.16). É o primeiro commit do MESA-04A.
+- **MESA-04A liberado em 09/12/2026** (`claude/derivativos/cards/MESA-04A_SUPERCARD.md`;
+  anexos em `reports/fase04/MESA-04A/planejador/`, SHA-256 conferidos no local). Base
+  `94070f6`; ramo `feat/mesa-04a-pagina-pede-acoes`; três commits (reforço, vermelho, verde).
+  Novos: `backend/derivatives/desk/turns.py` (fila única: teclado e página, um executor; marca
+  conferida na vez do pedido; prazo de 5 s só na fila) e `backend/derivatives/desk/actions.py`
+  (botões que pedem linhas e revisão em dois passos). `desk/server.py` ganha `POST /acao`
+  (segredo da partida, `Origin` obrigatório, `Sec-Fetch-Site`, marca, corpo de uma linha
+  ≤ 512, verbos `alterar`, `confirmar`, `cancelar`, `avancar`); `desk/board.py` ganha o
+  segredo numa `meta`, a entrada fora do miolo, o aviso de congelada e a devolução do foco.
+  Frase nova: «A tela estava desatualizada; revise de novo. Nada foi enviado ao motor.»
+  Nada em `ticket/`; nenhuma fita; zero dependência; 351 linhas novas de produção. Saídas das
+  decisões, às claras e vetáveis (§4 do cartão): fila em módulo próprio, não no script; três
+  tetos novos (quadro 150, ações 110, fila 95); revisão com formatação própria presa por
+  paridade com a boleta; página relê o estado depois de cada resposta; publicar só depois
+  do verde. Esperado: Mesa 463; quadro 14; servidor 190; fila 12; ações 53; script 43;
+  arquitetura 168; fronteiras 26; boleta 819; portão 12.338/16 (12.339/15 com o artefato do
+  q18); tipagem 199; 174 mutantes e um controle; `MESA-04A_verifica.sh` com 112 blocos (20
+  no vermelho; 111 e 1 `PULADO` sem navegador). Entrega por `MESA-04A_roteiro.sh`
+  (`3ff1d750…f38c63b`), ensaiado com falhas provocadas. Prova de navegador do planejador:
+  38 de 38 no Chrome 158 sem interface. Prova de uso: seis perguntas no §10. Não conferido
+  pelo planejador: Mac nativo, Chrome no macOS, `tests/integration`.
+- **Regra para os próximos cartões:** linha de execução criada por teste não pode segurar o
+  processo quando o teste falha (um mutante ficou em TEMPO por isso); contagem de blocos do
+  verificador vai no roteiro, medida, nunca calculada.
+- **Para o MESA-04B:** trocar em `ticket/screen.py` a frase «Tela gerada do replay. Não envia,
+  não altera e não cancela ordem.», que ficou velha na Mesa; `montar` entra na lista de verbos
+  do servidor; a página confere tipo e strike da perna contra a cadeia (nota 4 do MESA-02B).
+- **Anotado, sem cartão:** eco `[página]` sai colado no `boleta>`; rajada de pedidos da
+  própria página; processo local que lê o `GET /` está fora do modelo de ameaça do ADR-0029.
+- **Decisão de Francisco em 09/12/2026 (texto dele):** «Canal simulado é permitido para a
+  agente Helena. Ela teria acesso às cotações “criadas” e depois da integração teria acesso
+  as cotações e dados do OpLab.» Isso revê a regra de 05/11/2026 de que agente consumidor
+  não tem a ferramenta de demonstração (ADR-0023, decisão 6). **Marco futuro, sem cartão e
+  sem frente aberta:** `claude/derivativos/FUTURO_AGENTES_LABORATORIO_2026-12-09.md`
+  (projeto; cópia em `reports/fase04/agentes/`). Três degraus: **AG-0** adendo ao ADR-0023
+  com commit de autoria de Francisco (minuta no §10 do documento); **AG-1** Helena simulada
+  em leitura, zero código de motor, prova de uso de seis perguntas com gabarito da própria
+  ferramenta; **AG-2** Helena com OpLab em leitura, que é o M4 (D1 do ADR-0024, estados B e
+  C). Medido pelo planejador em `94070f6` com cliente MCP de verdade (Linux x86_64): contexto
+  `prod` lista só `derivatives_health` e `derivatives_chain`, e a cadeia responde
+  `LIVE_NOT_ACTIVATED`; contexto `test` acrescenta `derivatives_chain_demo`, com 100 linhas
+  rotuladas `DEMO_TEST_DATA`, `test`, `synthetic`, foto fixa de 05/11/2026. O MCP não importa
+  `ticket/` nem `desk/`, e eles não o importam. **Continua valendo:** a ferramenta produtiva
+  não aceita fixture; falha real não cai em fixture; rótulo e prompt não são a barreira; a
+  Mesa não vira ferramenta de agente (ADR-0029). **Barreira que sobra:** uma sessão de agente
+  liga num canal só, simulado ou produtivo. **Pesquisa:** o servidor só é alcançado por
+  cliente que rode no Mac (ChatGPT de mesa ou Codex por URL; Claude de mesa só por STDIO; web
+  e celular não, sem túnel). A documentação da OpLab diz que os dados não podem ser
+  distribuídos sem autorização: perguntar por escrito, junto com o A1.8, se cotação real pode
+  ir a assistente de IA de terceiros. **Em aberto, de Francisco:** se o Armand entra (a
+  decisão nomeia só a Helena); em que cliente a Helena roda; Helena remota ou só local com
+  dado real; se o simulado sai do perfil produtivo na promoção ao estado C. **Ordem
+  recomendada pelo planejador (vetável):** MESA-04B → MESA-05 → AG-0 e AG-1 → M3 → M4 → AG-2;
+  fora o AG-0, nada disso abre antes do MESA-05.
 - **Depois da Mesa, na ordem já decidida:** MESA-05 (posições, recibo, prova de uso do M2),
   M3, e só então dados reais em leitura (M4, degrau D1 do ADR-0024). FastAPI, Django, React
   e TypeScript não estão autorizados (ADR-0029) e não têm cartão.
@@ -598,9 +656,9 @@ de decisão antes de dado real (M4).
   de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
   sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
   história.
-- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 revisão 5: retomar no Mac com o roteiro v3) (servidor de
-  leitura) → MESA-04 (ações por clique) → MESA-05 (posições, recibo e prova de uso do M2).
-  Depois: M3.
+- **Fila da Mesa:** MESA-01 a MESA-03 e seus adendos (integrados; MESA-03 pelo PR #225) →
+  **MESA-04A (liberado, aguarda implementador)** → MESA-04B (montar pela cadeia; cartão depois
+  do GO do 04A) → MESA-05 (posições, recibo e prova de uso do M2). Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
   terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
 - **Depois do DL4-PR05:** parar pelo teclado (conforme a L8); depois visor de recibo. Ao
