@@ -550,6 +550,24 @@ de decisão antes de dado real (M4).
   pulados só entra em bloco com cada pulo dependente de máquina nomeado. Anotado, sem
   cartão: `tests/unit/test_gateway1_proof_of_life.py` tem um teste de relógio (0,12 s) que
   caiu uma vez em dez rodadas aqui.
+- **MESA-03 Adendo 1, retomada no Mac (09/12/2026): `STOP-G` de novo, 87 de 88, sem publicar.**
+  A contagem passou (12.107 e 15; o `verde.log` confirma o artefato do q18 presente). Falhou
+  `D_os_quinze_pulos_fixos_sao_dois_e2e_e_treze_smoke`: 11 pulos saíram com caminho
+  `../../../../workspace/tests/…`. Causa: bytecode do pytest gravado na árvore do Mac pelo
+  contêiner Linux (montagem `/workspace`) e reaproveitado. O `python -B` dos verificadores
+  só impede gravar; ler, ele lê. **Revisão 5 do adendo:** só troca o roteiro.
+  `MESA-03_AD1_roteiro_v3.sh` (do revisor, `…/revisao-claude/9530eb6/adendo1_v5/`, SHA
+  `da0ea7d7…0664c6`) isola o bytecode com `PYTHONPYCACHEPREFIX`, grava as somas também na
+  parada, aceita `SEM_NAVEGADOR=1` só no `confere` (87 em zero e 1 `PULADO`) e `RELATORIOS=`
+  fora do clone. Verificador v4, patches e contagens (17 e 88) não mudam. Planejador
+  reproduziu a causa e a correção e rodou o `confere` completo num clone contaminado.
+  Revisão final de contexto zero sobre a árvore `61bc4bc`: GO no código; 7 mutantes vivos são
+  lacuna de teste, com reforço pronto em `adendo1_v5/pre_mesa04/` para ser o primeiro commit
+  do MESA-04. **Regra para os próximos verificadores:** exportar `PYTHONPYCACHEPREFIX` para
+  a pasta de logs e não casar caminho de arquivo em linha de pulo sem isso.
+- **Pré-plano do MESA-04 (do revisor):** `claude/derivativos/PRE_PLANO_MESA-04_2026-12-09.md`,
+  com seis decisões e recomendação. Ainda não lido pelo planejador; só depois de o PR #225
+  integrar.
 - **Para o MESA-04:** segredo de sessão no primeiro `POST`; requisitos 2 e 3 de Francisco;
   nota 4 do revisor do MESA-02B (perna ligada à cadeia só pelo nome da série).
 - **Lacuna registrada no MESA-02A:** cotação que se mexe na Mesa exige recalcular VI e delta
@@ -565,7 +583,7 @@ de decisão antes de dado real (M4).
   de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
   sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
   história.
-- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 revisão 4: retomar no Mac) (servidor de
+- **Fila da Mesa:** MESA-01 (integrado) → Adendo 1 ao MESA-01 (integrado) → MESA-02A (integrado) → MESA-02B (integrado) → Adendo 1 ao MESA-02B (integrado) → MESA-03 (PR #225, Adendo 1 revisão 5: retomar no Mac com o roteiro v3) (servidor de
   leitura) → MESA-04 (ações por clique) → MESA-05 (posições, recibo e prova de uso do M2).
   Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
