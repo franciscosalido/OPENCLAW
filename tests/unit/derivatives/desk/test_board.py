@@ -6,8 +6,8 @@ import re
 import threading
 
 from backend.derivatives.desk.board import (
-    AIM, ALIVE, CSP, DEAD_S, FROZEN, NEVER, POLL_MS, QUIET, SCRIPT, STATE_FORMAT, STOPPED, STYLE,
-    Board, shell,
+    AIM, ALIVE, CSP, DEAD_S, DENIED, EXPIRED, FROZEN, NEVER, POLL_MS, QUIET, SCRIPT, STATE_FORMAT,
+    STOPPED, STYLE, Board, shell,
 )
 
 BODY = '<section id="cadeia">cadeia</section>'
@@ -34,7 +34,8 @@ def test_bd1_the_document_is_one_closed_page_around_the_published_body() -> None
     assert page.endswith(f"</main>{ENTRY}<script>{SCRIPT}</script></body></html>\n")
     order = [page.index(mark) for mark in (
         '<p data-campo="aviso" class="aviso">SIMULADO</p>', '<div id="pulso">',
-        '<p class="viva">', '<p class="parada" role="alert">', '<main id="mesa">', BODY,
+        '<p class="viva">', '<p class="parada" role="alert">',
+        '<p class="vencida" role="alert">', '</div><main id="mesa">', BODY,
         "</main>", '<div id="entrada">', "<script>")]
     assert order == sorted(order)
     assert page.count("<script") == page.count("</script>") == 1
@@ -210,10 +211,11 @@ def test_bd10_a_stopped_page_says_so_inside_the_ticket_and_turns_the_buttons_off
         in SCRIPT
     assert SCRIPT.count("lock(false)") == 1 and SCRIPT.index("lock(false)") > SCRIPT.index(
         "throw new Error(\"formato\")")
-    assert (f"function send(text){{if(busy)return false;if(Date.now()-last>{limit})"
+    assert (f"function send(text){{if(busy||old)return false;if(Date.now()-last>{limit})"
             "{lock(true);return false}busy=true;") in SCRIPT
     assert SCRIPT.index("{lock(true);return false}") < SCRIPT.index('fetch("/acao"')
-    assert 'mark=null,last=0,frost=0,tick=0,turn=0,line="",busy=false,done=false;' in SCRIPT
+    assert ('mark=null,boot=null,last=0,frost=0,tick=0,turn=0,line="",busy=false,done=false,'
+            'old=false;') in SCRIPT
 
 
 def test_bd11_the_focus_returns_to_the_same_control_after_the_body_is_replaced() -> None:
@@ -238,7 +240,7 @@ def test_bd12_a_click_only_sends_what_the_button_carries() -> None:
     assert ('function apply(){var typed=box.value.trim();'
             'if(line&&typed&&send(line+" "+typed))box.value=""}') in SCRIPT
     assert SCRIPT.count("addEventListener(") == 3 and SCRIPT.count("send(") == 3
-    assert ('out.textContent=r.status===200||r.status===503?t:'
+    assert (f'out.textContent=r.status===200||r.status===503?t:r.status===403?"{DENIED}":'
             '"A página recusou o pedido (código "+r.status+"). Nada foi feito."') in SCRIPT
     assert '"Sem resposta para o pedido. Confira no terminal antes de repetir."' in SCRIPT
     assert ".then(function(){done=true;ask()});return true}" in SCRIPT
@@ -246,7 +248,7 @@ def test_bd12_a_click_only_sends_what_the_button_carries() -> None:
 
 def test_bd14_after_an_answer_the_page_reads_the_state_again_before_the_next_request() -> None:
     """Depois da resposta a um pedido, o estado é buscado na hora, numa cadeia de busca só."""
-    assert ("function ask(){clearTimeout(tick);var mine=++turn;"
+    assert ("function ask(){if(old)return;clearTimeout(tick);var mine=++turn;"
             'fetch("/estado",{cache:"no-store",signal:AbortSignal.timeout(2000)})'
             '.then(function(r){if(!r.ok)throw new Error("estado");return r.json()})'
             ".then(function(state){if(mine===turn)beat(state)})"
@@ -264,3 +266,51 @@ def test_bd13_the_mark_the_board_tells_is_the_mark_of_the_state() -> None:
         assert desk.mark() == json.loads(desk.state())["marca"]
         desk.publish(body)
     assert desk.mark() == "m.3" == json.loads(desk.state())["marca"]
+
+
+def test_bd15_a_page_from_an_earlier_start_says_so_and_stays_off() -> None:
+    """Página vencida: aviso próprio no pulso, escondido de nascença; vencer desliga e não volta."""
+    page = board().document().decode("utf-8")
+    last = f'<p class="vencida" role="alert">{EXPIRED}</p></div><main id="mesa">'
+    assert page.count(last) == 1 and 'class="vencido"' not in page
+    assert EXPIRED.startswith("PÁGINA VENCIDA · o servidor foi reiniciado")
+    assert "Recarregue a página para continuar." in EXPIRED
+    assert EXPIRED.endswith("Os botões desta página estão desligados.")
+    assert not set('<>&"') & set(EXPIRED)
+    rules = dict(re.findall(r"([^{}@]+)\{([^{}]*)\}", STYLE.split("@keyframes")[0]))
+    assert rules["#pulso .vencida"] == "visibility:hidden;" + rules["#pulso .parada"]
+    assert rules["#pulso.vencido .parada"] == "visibility:hidden"
+    assert rules["#pulso.vencido .vencida"] == "visibility:visible"
+    assert [name for name in rules if "vencid" in name] == [
+        "#pulso .vencida", "#pulso.vencido .parada", "#pulso.vencido .vencida"]
+    assert ('function expire(){old=true;lock(true);pulse.classList.remove("vivo");'
+            'pulse.classList.add("vencido")}') in SCRIPT
+    assert SCRIPT.count("old=true") == SCRIPT.count("old=false") == 1
+    assert SCRIPT.index("old=false") < SCRIPT.index("old=true")
+    assert SCRIPT.count('"vencido"') == 1 and SCRIPT.count("expire()") == 3
+
+
+def test_bd16_the_page_reads_the_start_name_from_the_mark_before_it_shows_anything() -> None:
+    """O nome da partida é o que vem antes do último ponto da marca; mudou, a página vence."""
+    for boot in ("a", "a.b", "Zx-_09aB"):
+        desk = board(boot)
+        desk.publish(BODY)
+        assert desk.mark() == f"{boot}.1" and desk.mark().rsplit(".", 1)[0] == boot
+    order = [SCRIPT.index(piece) for piece in (
+        "function beat(state){if(old)return;", 'throw new Error("formato");',
+        'var start=state.marca.slice(0,state.marca.lastIndexOf("."));if(boot===null)boot=start;'
+        "if(start!==boot){expire();return}", "main.innerHTML=state.miolo", "lock(false)")]
+    assert order == sorted(order)
+    assert SCRIPT.count("boot=start") == 1 and SCRIPT.count("lastIndexOf(") == 1
+    assert "function ask(){if(old)return;" in SCRIPT
+
+
+def test_bd17_a_refused_authorization_expires_the_page_and_other_refusals_do_not() -> None:
+    """Só o 403 vence a página: pede recarga, diz que nada foi feito e não deixa pedir de novo."""
+    assert DENIED == ("Autorização recusada (código 403): esta página não é da partida atual do "
+                      "servidor. Recarregue a página. Nada foi feito.")
+    assert not set('"\\<>&') & set(DENIED)
+    assert "return r.text().then(function(t){if(r.status===403)expire();" in SCRIPT
+    assert SCRIPT.count("r.status===403") == 2 and SCRIPT.count("403") == 3
+    assert SCRIPT.index("if(busy||old)return false;") < SCRIPT.index('fetch("/acao"')
+    assert SCRIPT.count("||old") == 1 and SCRIPT.count("if(old)return;") == 2

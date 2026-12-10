@@ -15,6 +15,11 @@ FROZEN = ('<p class="congelado alerta" role="alert">TELA PARADA · congelada às
           f'<span class="hora">{NEVER}</span> (hora deste computador): isto não vale para '
           "confirmar. Os botões desta página estão desligados.</p>")
 AIM, QUIET = "Escolha na boleta o que alterar.", "Nenhum pedido feito por esta página."
+EXPIRED = ("PÁGINA VENCIDA · o servidor foi reiniciado e esta página ficou com a autorização "
+           "antiga. Recarregue a página para continuar. Os botões desta página estão "
+           "desligados.")
+DENIED = ("Autorização recusada (código 403): esta página não é da partida atual do "
+          "servidor. Recarregue a página. Nada foi feito.")
 SCRIPT = (
     '(function(){"use strict";'
     'var doc=document,main=doc.getElementById("mesa"),pulse=doc.getElementById("pulso"),'

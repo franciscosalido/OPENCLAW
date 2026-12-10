@@ -22,6 +22,7 @@ from backend.derivatives.desk.server import Ask
 from backend.derivatives.desk.server import serve as real_serve
 from backend.derivatives.desk.turns import ECHO, STALE
 from backend.derivatives.ticket.gate import Action, HumanDecision, issue
+from backend.derivatives.ticket.receipt import ReceiptEvent
 from backend.derivatives.ticket.screen import render_ticket
 from backend.derivatives.ticket.session import ReplaySession
 from backend.derivatives.ticket.state import Event
@@ -293,12 +294,14 @@ def page(server: ThreadingHTTPServer, line: str, mark: str | None = None,
 
 
 class Talk:
-    """Resultado de uma conversa: o que foi dito a cada passo, o estado final e o recibo."""
+    """Resultado de uma conversa: o que foi dito, o estado final e os recibos inteiros."""
 
     def __init__(self) -> None:
         self.answers: list[list[str]] = []
         self.final: dict[str, object] = {}
         self.kinds: list[Event] = []
+        self.receipt: list[ReceiptEvent] = []
+        self.facts: list[ReceiptEvent] = []
         self.said: list[str] = []
 
 
@@ -331,7 +334,9 @@ def talk(monkeypatch: pytest.MonkeyPatch, tela: Path, steps: list[tuple[str, str
 
     monkeypatch.setattr(opener, "ReplaySession", Spy)
     assert run(monkeypatch, tela, typed, args=point(name), said=result.said)[0] == 0
-    result.kinds = [event.kind for event in sessions[-1].receipt("T1").events]
+    result.receipt = list(sessions[-1].receipt("T1").events)
+    result.facts = list(sessions[-1].facts.events)
+    result.kinds = [event.kind for event in result.receipt]
     return result
 
 
@@ -385,6 +390,8 @@ def test_ds8_the_page_gets_the_same_sentences_the_keyboard_gets(
     assert typed.answers == asked.answers == only.answers
     assert typed.final == asked.final == only.final
     assert typed.kinds == asked.kinds == only.kinds
+    assert typed.receipt == asked.receipt == only.receipt and typed.receipt
+    assert typed.facts == asked.facts == only.facts
     assert [text for text in asked.said if text.startswith(ECHO)] == [ECHO + line]
     assert not any(text.startswith(ECHO) for text in typed.said)
 
@@ -567,6 +574,34 @@ def test_ds14_the_secret_is_per_start_and_only_the_document_carries_it(
     assert got == [403] * 12 and leaks == [False] * 3
     assert not any(text.startswith(ECHO) for text in said)
     assert not any(one in text for one in keys for text in (*said, *logged))
+
+
+def test_ds18_a_page_kept_open_across_a_restart_is_refused_and_can_tell_by_the_mark(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Aba da partida anterior: o nome antes do último ponto da marca mudou e o pedido leva 403."""
+    kept: list[tuple[str, str]] = []
+    got: list[tuple[int, list[str]]] = []
+    names: list[str] = []
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        now = str(state(server)["marca"])
+        names.append(now.rsplit(".", 1)[0])
+        if kept:
+            got.append(page(server, "avancar", mark=kept[0][1], secret=kept[0][0]))
+            got.append(page(server, "avancar", mark=now, secret=kept[0][0]))
+            assert str(state(server)["marca"]) == now
+            got.append(page(server, "avancar"))
+        kept.append((key(server), now))
+        yield "sair"
+
+    said: list[str] = []
+    for n in range(2):
+        assert run(monkeypatch, tmp_path / f"t{n}.html", typed, said=said, boot=None)[0] == 0
+    assert names[0] != names[1] and kept[0][0] != kept[1][0]
+    assert [status for status, _ in got] == [403, 403, 200] and got[:2] == [(403, [])] * 2
+    assert got[2][1][0] == "Fita no evento 3."
+    assert [text for text in said if text.startswith(ECHO)] == [ECHO + "avancar"]
 
 
 def test_ds15_every_warning_and_limit_is_kept_on_the_way_to_the_confirmation(
