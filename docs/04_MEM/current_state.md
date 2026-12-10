@@ -4,7 +4,7 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-12-09 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). PR #220 integrado em `0e8cbc9` (MESA-01, GO do revisor). PR #221 integrado em `9d37816` (Adendo 1 ao MESA-01, GO do revisor). PR #222 integrado em `8d14cad` (MESA-02A, GO do revisor). PR #223 integrado em `381e7bb` (MESA-02B, GO do revisor). PR #224 integrado em `798404a` (Adendo 1 ao MESA-02B, GO do revisor). ADR-0029 integrado em `260ec52` (PR #219). PR #225 integrado em `94070f6` (MESA-03 e Adendo 1). MESA-04A (a página pede ações) liberado em 09/12/2026, aguarda implementador; provas de uso do MESA-01, do MESA-02B e do MESA-03 aguardam Francisco. Decisão de Francisco em 09/12/2026: canal simulado permitido para a Helena (marco futuro, sem cartão). Adendo 1 ao MESA-04A liberado em 09/12/2026 (página vencida depois de reinício e paridade pelo recibo inteiro): o implementador roda o roteiro do cartão e depois o do adendo, no mesmo PR.
+**Última atualização:** 2026-12-10 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). PR #220 integrado em `0e8cbc9` (MESA-01, GO do revisor). PR #221 integrado em `9d37816` (Adendo 1 ao MESA-01, GO do revisor). PR #222 integrado em `8d14cad` (MESA-02A, GO do revisor). PR #223 integrado em `381e7bb` (MESA-02B, GO do revisor). PR #224 integrado em `798404a` (Adendo 1 ao MESA-02B, GO do revisor). ADR-0029 integrado em `260ec52` (PR #219). PR #225 integrado em `94070f6` (MESA-03 e Adendo 1). MESA-04A (a página pede ações) liberado em 09/12/2026, aguarda implementador; provas de uso do MESA-01, do MESA-02B e do MESA-03 aguardam Francisco. Decisão de Francisco em 09/12/2026: canal simulado permitido para a Helena (marco futuro, sem cartão). Adendo 1 ao MESA-04A liberado em 09/12/2026 (página vencida depois de reinício e paridade pelo recibo inteiro): o implementador roda o roteiro do cartão e depois o do adendo, no mesmo PR. **10/12/2026:** as duas partes rodaram no Mac arm64 e a cabeça de cinco commits `1d65916` (árvore `4bd8d38`) está publicada; faltam a conferência Linux, o PR em rascunho e a revisão final. Sem GO ainda.
 
 ## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
 
@@ -701,6 +701,30 @@ de decisão antes de dado real (M4).
   nativo, Chrome no macOS, `tests/integration`, bash 3.2 e zsh, a linha do contêiner. O
   planejador não leu o parecer completo do diagnóstico (conversa privada); se houver um
   terceiro defeito, o implementador cola no PR.
+- **Ponto de continuidade de 10/12/2026 (MESA-04A e Adendo 1), conferido pelo planejador às
+  10:56 UTC nos arquivos do Mac e no GitHub, não só no relato.** Ramo
+  `feat/mesa-04a-pagina-pede-acoes`: local e remoto em `1d65916`, cinco commits sobre `94070f6`
+  (`097e210` reforço, `efd9ac7` vermelho, `6143808` verde do cartão, `b3da7e3` vermelho e
+  `1d65916` verde do adendo), árvore `4bd8d38`, a esperada. Árvore de trabalho limpa.
+  **Parte 1 (Mac arm64, pasta `20261210T102317Z_arm64`):** vermelho 20 blocos em zero; verde
+  112 em zero, nenhum pulado, nenhum fora de zero, `FALHAS=0`; 174 mutantes derrubados e o
+  controle inválido. **Adendo 1 (Mac arm64, pasta `20261210T103731Z_adendo1_arm64`, fechada às
+  10:45 UTC):** vermelho 20 em zero; verde 91 em zero, nenhum pulado, nenhum fora de zero,
+  `FALHAS=0`, com o bloco de navegador rodado; 67 mutantes derrubados (40 herdados e 27 novos)
+  e o controle inválido; `SHA256SUMS.txt` confere com os três logs nas duas pastas. Nas duas
+  rodadas o artefato local do q18 estava presente. É a primeira evidência em Mac nativo e com
+  Chrome no macOS, que o planejador não tinha. O texto `ROTEIRO=OK` não fica em arquivo; o que
+  se vê é o efeito: remoto igual ao local e somas gravadas. Nenhum `PARE=STOP-x` relatado.
+  **Ainda falta, nesta ordem:** (1) a conferência Linux aarch64 com a linha do adendo
+  (`MODO=confere`; não há pasta `_adendo1_aarch64` em `reports/fase04/MESA-04A/implementador/`);
+  (2) o PR em rascunho com as duas saídas inteiras e os dois `mutantes.log` (não há PR para o
+  ramo); (3) a revisão final de contexto zero pelo revisor, sobre os cinco commits, com o
+  verificador do adendo (§8 e §12 do adendo); (4) a prova de uso de Francisco, agora com a
+  pergunta 7 (§9 do adendo). **Sem GO e sem pedido de integração até lá.** Pontos que o revisor
+  pediu para olhar no comportamento, todos já cobertos por teste, mutante e prova de navegador
+  do planejador: a aba vence antes de mostrar o miolo de outra partida; o 403 vence e o 400 não;
+  vencida, não pede nem por Enter e espera recarga manual; os 25 casos do DS8 dão recibos
+  iguais campo a campo na boleta e nos fatos; BD1, BD10, BD12 e BD14 não ficaram mais fracos.
 - **Depois da Mesa, na ordem já decidida:** MESA-05 (posições, recibo, prova de uso do M2),
   M3, e só então dados reais em leitura (M4, degrau D1 do ADR-0024). FastAPI, Django, React
   e TypeScript não estão autorizados (ADR-0029) e não têm cartão.
@@ -723,7 +747,8 @@ de decisão antes de dado real (M4).
   sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
   história.
 - **Fila da Mesa:** MESA-01 a MESA-03 e seus adendos (integrados; MESA-03 pelo PR #225) →
-  **MESA-04A com o Adendo 1 (liberados, aguardam implementador; um PR, cinco commits)** →
+  **MESA-04A com o Adendo 1 (rodados no Mac, cabeça `1d65916` publicada; faltam Linux, PR em
+  rascunho e revisão final)** →
   MESA-04B (montar pela cadeia; cartão depois do GO do 04A) → MESA-05 (posições, recibo e
   prova de uso do M2) → MESA-05B (AG-0 e AG-1) → MESA-05C (só se precisar). Depois: M3.
 - **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
