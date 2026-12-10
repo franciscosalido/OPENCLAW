@@ -31,11 +31,14 @@ PAGE_SCRIPT_MAY = SCRIPT_MAY | {
     PREFIX + "ticket.session", PREFIX + "ticket.view"}
 SERVER_SCRIPT = ROOT / "scripts/derivatives_desk_server.py"
 BOARD_MAY = {"base64", "hashlib", "html", "json", "threading"}
-SERVER_MAY = {"http", "typing", "loguru", PREFIX + "desk.board"}
+SERVER_MAY = {"collections", "hmac", "http", "re", "typing", "loguru", PREFIX + "desk.board"}
 SERVER_SCRIPT_MAY = {
     "argparse", "collections", "pathlib", "secrets", "sys", "threading", "loguru", "scripts",
-    PREFIX + "desk.board", PREFIX + "desk.chain_view", PREFIX + "desk.page",
-    PREFIX + "desk.server", PREFIX + "ticket.view"}
+    PREFIX + "desk.actions", PREFIX + "desk.board", PREFIX + "desk.chain_view",
+    PREFIX + "desk.page", PREFIX + "desk.server", PREFIX + "desk.turns", PREFIX + "ticket.view"}
+ACTIONS_MAY = {"html", PREFIX + "format_pt", PREFIX + "ticket.screen", PREFIX + "ticket.view"}
+TURNS_MAY = {"collections", "queue", "threading"}
+TICKET_READERS = ("actions.py", "page.py")  # só estes leem a boleta, e só a visão e a tela
 SERVING = {"backend.derivatives", PREFIX + "desk", PREFIX + "desk.board",
            PREFIX + "desk.server"}
 
@@ -53,7 +56,8 @@ def _modules(path: Path) -> set[str]:
 def test_desk_package_is_exactly_the_chain_view_and_screen() -> None:
     """Módulo novo na Mesa precisa de regra própria aqui antes de entrar."""
     assert sorted(p.name for p in DESK.glob("*.py")) == [
-        "__init__.py", "board.py", "chain_screen.py", "chain_view.py", "page.py", "server.py"]
+        "__init__.py", "actions.py", "board.py", "chain_screen.py", "chain_view.py", "page.py",
+        "server.py", "turns.py"]
     assert _modules(DESK / "__init__.py") == set()
 
 
@@ -61,7 +65,8 @@ def test_desk_package_is_exactly_the_chain_view_and_screen() -> None:
     (DESK / "chain_view.py", VIEW_MAY), (DESK / "chain_screen.py", SCREEN_MAY),
     (SCRIPT, SCRIPT_MAY), (DESK / "page.py", PAGE_MAY), (PAGE_SCRIPT, PAGE_SCRIPT_MAY),
     (DESK / "board.py", BOARD_MAY), (DESK / "server.py", SERVER_MAY),
-    (SERVER_SCRIPT, SERVER_SCRIPT_MAY),
+    (SERVER_SCRIPT, SERVER_SCRIPT_MAY), (DESK / "actions.py", ACTIONS_MAY),
+    (DESK / "turns.py", TURNS_MAY),
 ])
 def test_desk_imports_are_an_explicit_allowlist(path: Path, allowed: set[str]) -> None:
     """Cada arquivo da Mesa só importa o que a lista dele permite."""
@@ -72,10 +77,10 @@ def test_desk_imports_are_an_explicit_allowlist(path: Path, allowed: set[str]) -
 
 
 def test_only_the_page_reads_the_ticket_and_nothing_in_the_desk_decides() -> None:
-    """Da boleta, só a página importa, e só a visão e a tela; ninguém emite decisão."""
+    """Da boleta, só a página e as ações importam, e só a visão e a tela; ninguém emite decisão."""
     for path in DESK.glob("*.py"):
         ticket = {name for name in _modules(path) if name.startswith(PREFIX + "ticket")}
-        allowed = set() if path.name != "page.py" else {
+        allowed = set() if path.name not in TICKET_READERS else {
             PREFIX + "ticket.screen", PREFIX + "ticket.view"}
         assert ticket <= allowed, (path.name, sorted(ticket - allowed))
     for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT):
@@ -230,10 +235,49 @@ def test_only_the_server_module_listens_and_only_on_loopback() -> None:
 
 def test_the_server_reads_the_board_and_only_the_script_publishes() -> None:
     """Quem serve nunca publica; quem publica é o script, a partir do que o terminal mostrou."""
-    assert [len(_calls(path, "publish")) for path in sorted(DESK.glob("*.py"))] == [
-        0, 0, 0, 0, 0, 0]
+    assert [len(_calls(path, "publish")) for path in sorted(DESK.glob("*.py"))] == [0] * 8
     assert len(_calls(SERVER_SCRIPT, "publish")) == 2
     source = (DESK / "server.py").read_text(encoding="utf-8")
     assert 'if name.startswith("do_"):\n            return self._reply' in source \
         and source.count("def do_") == 0 and source.count("do_GET") == 0
     assert len(_calls(DESK / "server.py", "answer")) == 1
+
+
+def test_the_queue_knows_only_text_and_the_server_only_a_function() -> None:
+    """A fila não carrega nada do projeto; o servidor não conhece a fila nem as ações."""
+    assert _loaded(PREFIX + "desk.turns") == {
+        "backend.derivatives", PREFIX + "desk", PREFIX + "desk.turns"}
+    assert _loaded(PREFIX + "desk.server") == SERVING
+    for name in ("actions", "turns", "page"):
+        assert PREFIX + "desk." + name not in _modules(DESK / "server.py")
+    source = (DESK / "server.py").read_text(encoding="utf-8")
+    assert source.count("self.ask(") == 1 and source.count(".ask") == 2
+    assert source.count("self.rfile.read(") == 1
+    assert source.index("status = barrier(") < source.index("self.rfile.read(") < source.index(
+        "self.ask(")
+    actions = _loaded(PREFIX + "desk.actions")
+    assert PREFIX + "ticket.view" in actions and PREFIX + "ticket.screen" in actions
+    assert {name for name in actions if not name.startswith(PREFIX + "ticket")} == {
+        "backend.derivatives", PREFIX + "desk", PREFIX + "desk.actions", PREFIX + "format_pt",
+        PREFIX + "pricing", PREFIX + "pricing.expiry_payoff"}
+    assert PREFIX + "ticket.terminal" not in actions
+
+
+def test_one_queue_feeds_the_terminal_and_the_page_asks_through_it() -> None:
+    """O script cria uma fila só; o terminal lê dela e fala por ela; o servidor pede a ela."""
+    assert len(_calls(SERVER_SCRIPT, "Turns")) == 1
+    (served,) = _calls(SERVER_SCRIPT, "serve")
+    assert [ast.unparse(arg) for arg in served.args] == [
+        "board", "args.porta", "secret", "turns.ask"] and served.keywords == []
+    (opened,) = _calls(SERVER_SCRIPT, "terminal")
+    assert {word.arg: ast.unparse(word.value) for word in opened.keywords} == {
+        "lines": "turns.lines", "say": "turns.speak", "watch": "watch"}
+    (made,) = _calls(SERVER_SCRIPT, "Turns")
+    assert ast.unparse(made.args[-1]) == "board.mark"
+    for path in (DESK / "turns.py", DESK / "server.py", DESK / "board.py"):
+        assert not {name for name in _modules(path) if name.startswith(PREFIX + "ticket")}
+    text = SERVER_SCRIPT.read_text(encoding="utf-8")
+    assert text.count("token_urlsafe(32)") == 1 and "logger" not in text.split("secret =")[1][:60]
+    assert "secret" not in "".join(
+        ast.unparse(call) for call in _calls(SERVER_SCRIPT, "info") + _calls(
+            SERVER_SCRIPT, "error"))
