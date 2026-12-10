@@ -39,7 +39,7 @@ def desk_title(chain: ChainView) -> str:
 def desk_body(chain: ChainView, ticket: TicketView, before: str = "", after: str = "") -> str:
     """Miolo da Mesa: navegação, cadeia com as pernas marcadas e a boleta.
 
-    Esqueleto do passo vermelho: `before` e `after` ainda não entram na seção da boleta.
+    `before` e `after` entram na seção da boleta; a página estática não passa nenhum dos dois.
     """
     if any((leg.ativo, leg.vencimento) != (chain.ativo, chain.vencimento)
            for leg in ticket.pernas):
@@ -55,7 +55,8 @@ def desk_body(chain: ChainView, ticket: TicketView, before: str = "", after: str
         f'<a href="#{TICKET_ID}">{escape(label)}</a></nav>',
         f'<section id="{CHAIN_ID}"><h2>Cadeia {escape(chain.ativo)}</h2><dl class="meta">',
         chain_items(chain, PREFIX), "</dl>", chain_table(chain, marks, PREFIX), outside,
-        f'</section><section id="{TICKET_ID}">', ticket_body(ticket), "</section>"))
+        f'</section><section id="{TICKET_ID}">', before, ticket_body(ticket), after,
+        "</section>"))
 
 
 def render_desk(chain: ChainView, ticket: TicketView) -> str:
