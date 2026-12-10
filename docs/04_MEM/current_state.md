@@ -798,7 +798,8 @@ de decisão antes de dado real (M4).
   nada; teste de arquitetura prende). Não toca `backend/derivatives/ticket/`. **Base** `9c15aa7`;
   ramo `feat/mesa-04a-ad2-porta-de-entrada`; dois commits (vermelho `aa8cb10`, verde `7b1f70c`,
   árvores); **PR próprio, em rascunho**; integração é do revisor. **Entrega:** uma linha confere o
-  SHA e roda `MESA-04A_AD2_roteiro.sh` (`6dbb3dfb…9d6216`), que retoma pelo
+  SHA e roda `MESA-04A_AD2_roteiro.sh` (**v2**, `104d7e85…ac0361`; a v1, `6dbb3dfb…9d6216`, foi
+  substituída no Mac e a linha antiga não roda mais), que retoma pelo
   conteúdo do ramo se parar; depois, a conferência Linux no contêiner (`MODO=confere`).
   **Evidência do planejador** (nuvem, x86_64, Python 3.12.3, Chrome 158): vermelho com 120 falhas
   por asserção em 21 testes nomeados, 0 erros; Mesa e fronteiras 493 → 512; suíte 12.342 →
@@ -815,6 +816,31 @@ de decisão antes de dado real (M4).
   outro site; a prova por mão humana é regra do procedimento); de dentro, `/?…` segue 404 vazio
   (anotado, sem cartão). **Prova de uso do adendo:** uma pergunta, depois de integrado (§9).
   **Este adendo não bloqueia a prova de uso do MESA-04A nem o MESA-04B.**
+- **Prova de uso v2 em andamento em 10/12/2026 (revisor:
+  `claude/derivativos/RELATORIO_REVISOR_MESA-04A_PROVA_V2_ANDAMENTO_9c15aa7.md`).** Bloco 1 feito
+  (`9c15aa7`); G0 e os oito itens pendentes; placar «em andamento». **Achado A1 do revisor
+  (médio), que procede e é defeito do planejador:** o roteiro v1 do Adendo 2 trocava o ramo de
+  `~/projetos/OPENCLAW` e não voltava para a `main`; a prova sobe a Mesa desse mesmo diretório.
+  Juntos, o passo 7 da prova rodaria o código do adendo sem ninguém ver, e um reinício da prova
+  trocaria os arquivos por baixo da suíte. **Decisão: as duas correções.** (1) Ordem: o
+  implementador só roda o roteiro depois que Francisco liberar (item 0 do prompt v2 do
+  implementador, `claude/derivativos/cards/MESA-04A_AD2_PROMPT_IMPLEMENTADOR.md`). (2) Causa:
+  **roteiro v2**, que trabalha numa cópia de trabalho do Git (`git worktree`, em
+  `~/projetos/OPENCLAW-mesa-04a-ad2`), não toca o diretório principal, confere isso antes de
+  publicar (`STOP-H` se mudou), não começa com uma Mesa no ar (`STOP-A`) e remove a cópia no fim.
+  O código do adendo não mudou: mesmos patches, mesmas árvores. **Evidência do planejador:**
+  rodada inteira `ROTEIRO=OK` com 73 etapas em zero; 25 falhas provocadas parando no STOP certo; em
+  30 dos 31 casos o diretório principal ficou byte a byte como estava, conferido por fora do
+  roteiro (no 31º quem mexeu foi o próprio ensaio, e o roteiro parou em `STOP-H` sem publicar); no Mac, pela máquina Linux aarch64 do aplicativo, o roteiro rodou num clone (modo
+  rápido) com o ambiente Python em modo editável apontando para outra pasta, e carregou o código
+  da cópia. Detalhe no §11 do cartão. **Conferido no Mac depois da troca do arquivo:**
+  `~/projetos/OPENCLAW` na `main`, `9c15aa7`, limpo, sem ramo do adendo (o roteiro v1 nunca
+  rodou). **A2 (baixo):** o prompt da prova não muda no meio da prova; perguntar qual chat
+  conduziu quando o RESULTADO chegar. **A3 (baixo):** conferido nas fontes do Chrome que o padrão
+  do Chrome 154 só avisa em site público; endereço local fica de fora; nada a mudar. **Regras de
+  classificação aceitas (do revisor):** em 7a, citar «TELA PARADA» junto de «PÁGINA VENCIDA»
+  confere; em 7b, a boleta volta à «versão 1» (sessão nova do replay) e confere; em 4b, o sumiço
+  de «Cautela: cotação antiga» depois do `avancar` não conta.
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
