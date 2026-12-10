@@ -26,9 +26,14 @@ SCRIPT = (
     'box=doc.getElementById("valor"),aim=doc.getElementById("alvo"),'
     'out=doc.getElementById("resposta"),'
     "key=doc.querySelector('meta[name=\"mesa-segredo\"]').content,"
-    'mark=null,last=0,frost=0,tick=0,turn=0,line="",busy=false,done=false;'
+    'mark=null,boot=null,last=0,frost=0,tick=0,turn=0,line="",busy=false,done=false,old=false;'
     'function lock(off){doc.querySelectorAll("button").forEach(function(b){b.disabled=off})}'
-    f'function beat(state){{if(state.formato!=={STATE_FORMAT})throw new Error("formato");'
+    'function expire(){old=true;lock(true);pulse.classList.remove("vivo");'
+    'pulse.classList.add("vencido")}'
+    "function beat(state){if(old)return;"
+    f'if(state.formato!=={STATE_FORMAT})throw new Error("formato");'
+    'var start=state.marca.slice(0,state.marca.lastIndexOf("."));if(boot===null)boot=start;'
+    "if(start!==boot){expire();return}"
     "var spot=null;if(state.marca!==mark){var held=doc.activeElement;"
     'spot=held&&main.contains(held)?held.getAttribute("data-foco"):null;'
     "mark=state.marca;main.innerHTML=state.miolo}"
@@ -38,18 +43,18 @@ SCRIPT = (
     f"last=Date.now();lock(false);clearTimeout(frost);frost=setTimeout(lock,{DEAD_S * 1000},true);"
     "var back=spot&&doc.getElementById(spot);if(back)back.focus();"
     "if(done){done=false;busy=false}}"
-    "function ask(){clearTimeout(tick);var mine=++turn;"
+    "function ask(){if(old)return;clearTimeout(tick);var mine=++turn;"
     'fetch("/estado",{cache:"no-store",signal:AbortSignal.timeout(2000)})'
     '.then(function(r){if(!r.ok)throw new Error("estado");return r.json()})'
     ".then(function(state){if(mine===turn)beat(state)})"
     f".catch(function(){{}}).then(function(){{if(mine===turn)tick=setTimeout(ask,{POLL_MS})}})}}"
-    f"function send(text){{if(busy)return false;if(Date.now()-last>{DEAD_S * 1000})"
+    f"function send(text){{if(busy||old)return false;if(Date.now()-last>{DEAD_S * 1000})"
     '{lock(true);return false}busy=true;out.textContent="Pedido enviado: "+text;'
     'fetch("/acao",{method:"POST",cache:"no-store",'
     'headers:{"X-Mesa-Segredo":key,"X-Mesa-Marca":mark},body:text,'
     "signal:AbortSignal.timeout(8000)})"
-    ".then(function(r){return r.text().then(function(t){"
-    'out.textContent=r.status===200||r.status===503?t:'
+    ".then(function(r){return r.text().then(function(t){if(r.status===403)expire();"
+    f'out.textContent=r.status===200||r.status===503?t:r.status===403?"{DENIED}":'
     '"A página recusou o pedido (código "+r.status+"). Nada foi feito."})})'
     '.catch(function(){out.textContent='
     '"Sem resposta para o pedido. Confira no terminal antes de repetir."})'
@@ -73,6 +78,8 @@ STYLE = (
     "#pulso>p{grid-area:1/1;margin:0;padding:.5rem .9rem;font-weight:700}"
     "#pulso .viva{visibility:hidden;background:#dff0e4;color:#14532d}"
     "#pulso .parada{background:#8a1c1c;color:#fff}"
+    "#pulso .vencida{visibility:hidden;background:#8a1c1c;color:#fff}"
+    "#pulso.vencido .parada{visibility:hidden}#pulso.vencido .vencida{visibility:visible}"
     "main{opacity:.45}"
     ".congelado{margin:0 0 .8rem;padding:.5rem .9rem;font-weight:700;overflow:hidden}"
     "#entrada{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:.5rem .8rem;"
@@ -110,7 +117,8 @@ def shell(title: str, notice: str, style: str, secret: str) -> tuple[str, str]:
         f"<title>{escape(title)}</title><style>{style}{STYLE}</style></head><body>",
         f'<p data-campo="aviso" class="aviso">{escape(notice)}</p>',
         f'<div id="pulso"><p class="viva">{ALIVE.format(hour)}</p>',
-        f'<p class="parada" role="alert">{STOPPED.format(hour)}</p></div><main id="mesa">'))
+        f'<p class="parada" role="alert">{STOPPED.format(hour)}</p>',
+        f'<p class="vencida" role="alert">{EXPIRED}</p></div><main id="mesa">'))
     entry = "".join((
         f'<div id="entrada"><label id="alvo" for="valor">{AIM}</label>',
         '<input id="valor" type="text" inputmode="decimal" autocomplete="off" maxlength="16">',
