@@ -1,4 +1,5 @@
 """Servidor local de leitura da Mesa D0: só `127.0.0.1`, só `GET`, só o que o quadro publicou."""
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import NamedTuple
 
@@ -10,11 +11,15 @@ LOOPBACK = "127.0.0.1"
 NAMES = (LOOPBACK, "localhost")
 SAME_SITE = ("same-origin", "none")
 HTML, JSON = "text/html; charset=utf-8", "application/json; charset=utf-8"
+TEXT, ACTION, MAX_BODY = "text/plain; charset=utf-8", "/acao", 512
+VERBS = ("alterar", "confirmar", "cancelar", "avancar")
+BUSY = "O terminal está ocupado; nada foi feito por este pedido.\n"
 FIXED_HEADERS = (
     ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"), ("Cross-Origin-Resource-Policy", "same-origin"),
     ("Content-Security-Policy", CSP + "; frame-ancestors 'none'"),
 )
+type Ask = Callable[[str, str], list[str] | None]
 
 
 class Reply(NamedTuple):
@@ -42,6 +47,17 @@ def answer(board: Board, port: int, method: str, path: str, hosts: list[str],
     if path == "/estado":
         return Reply(200, JSON, board.state())
     return Reply(404, HTML, b"")
+
+
+def barrier(secret: str, port: int, hosts: list[str], origins: list[str], sites: list[str],
+            keys: list[str], marks: list[str], lengths: list[str], codings: list[str]) -> int:
+    """Barreira do `POST /acao`: zero deixa ler o corpo; senão, é o código da recusa."""
+    raise NotImplementedError
+
+
+def command(body: bytes, size: int) -> str | None:
+    """A linha pedida, se o corpo veio inteiro, numa linha imprimível e com verbo permitido."""
+    raise NotImplementedError
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -96,8 +112,12 @@ class _Handler(BaseHTTPRequestHandler):
         return None
 
 
-def serve(board: Board, port: int) -> ThreadingHTTPServer:
-    """Abre o servidor no laço local; quem chama roda `serve_forever` e depois `shutdown`."""
+def serve(board: Board, port: int, secret: str = "",
+          ask: Ask | None = None) -> ThreadingHTTPServer:
+    """Abre o servidor no laço local; quem chama roda `serve_forever` e depois `shutdown`.
+
+    Esqueleto do passo vermelho: o segredo e quem decide ainda não são usados.
+    """
     class Handler(_Handler):
         """Atendente preso a este quadro e a esta porta."""
 

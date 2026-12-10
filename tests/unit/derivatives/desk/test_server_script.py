@@ -1,7 +1,10 @@
-"""Script da Mesa ao vivo: o terminal decide, o servidor só mostra o que foi publicado (MESA-03)."""
+"""Script da Mesa ao vivo: teclado e página pedem; o terminal, numa fila só, decide."""
 import json
+import re
 import socket
+import threading
 from collections.abc import Callable, Iterator
+from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -11,19 +14,32 @@ from loguru import logger
 
 import scripts.derivatives_desk_server as script
 import scripts.derivatives_ticket_terminal as opener
-from backend.derivatives.desk.board import Board, shell
+from backend.derivatives.desk.actions import ACTIONS_STYLE, actions
+from backend.derivatives.desk.board import FROZEN, Board, shell
 from backend.derivatives.desk.chain_view import ChainView
 from backend.derivatives.desk.page import DESK_STYLE, desk_body, desk_title
+from backend.derivatives.desk.server import Ask
 from backend.derivatives.desk.server import serve as real_serve
+from backend.derivatives.desk.turns import ECHO, STALE
 from backend.derivatives.ticket.gate import Action, HumanDecision, issue
-from backend.derivatives.ticket.view import TicketView
 from backend.derivatives.ticket.screen import render_ticket
+from backend.derivatives.ticket.session import ReplaySession
+from backend.derivatives.ticket.state import Event
+from backend.derivatives.ticket.terminal import HELP
+from backend.derivatives.ticket.view import TicketView
 from tests.unit.derivatives.desk.test_page import chain, ticket
-from tests.unit.derivatives.desk.test_server import fetch
+from tests.unit.derivatives.desk.test_server import fetch, post
+from tests.unit.derivatives.ticket.test_screen import read
 from tests.unit.derivatives.ticket.test_session import FIXTURES
 
 Typed = Callable[[ThreadingHTTPServer], Iterator[str]]
 DIGEST = "3ea0476d3961"
+KEYS, PAGE = "teclado", "página"
+
+
+def live(view: TicketView) -> str:
+    """Miolo da Mesa viva: o da página estática com o aviso de congelada e as ações na boleta."""
+    return desk_body(chain(), view, FROZEN, actions(view))
 
 
 def point(name: str = "mesa_antiga", ticket_name: str = "T1", day: str = "2026-11-05",
@@ -37,13 +53,15 @@ def point(name: str = "mesa_antiga", ticket_name: str = "T1", day: str = "2026-1
 def run(monkeypatch: pytest.MonkeyPatch, tela: Path, typed: Typed | None = None,
         *, args: list[str] | None = None, port: str = "0", strikes: str = "10",
         held: list[ThreadingHTTPServer] | None = None, boot: str | None = "t",
+        said: list[str] | None = None,
         ) -> tuple[int, list[str], list[str], list[ThreadingHTTPServer]]:
     """Roda o script; devolve código, o que o terminal disse, o que foi registrado e o servidor."""
     held = [] if held is None else held
-    said: list[str] = []
+    said = [] if said is None else said
     logged: list[str] = []
-    def serve(board: Board, number: int) -> ThreadingHTTPServer:
-        held.append(real_serve(board, number))
+
+    def serve(board: Board, number: int, secret: str, ask: Ask) -> ThreadingHTTPServer:
+        held.append(quick(real_serve(board, number, secret, ask)))
         return held[-1]
 
     def lines() -> Iterator[str]:
@@ -58,6 +76,12 @@ def run(monkeypatch: pytest.MonkeyPatch, tela: Path, typed: Typed | None = None,
     finally:
         logger.remove(sink)
     return code, said, logged, held
+
+
+def quick(server: ThreadingHTTPServer) -> ThreadingHTTPServer:
+    """O mesmo servidor, que percebe o fechamento em 10 ms em vez de meio segundo (só no teste)."""
+    setattr(server, "serve_forever", partial(server.serve_forever, 0.01))
+    return server
 
 
 def state(server: ThreadingHTTPServer) -> dict[str, object]:
@@ -88,10 +112,12 @@ def test_ds1_the_page_follows_the_terminal_event_by_event(
     assert code == 0
     points = [(2, "20:00:03"), (3, "20:00:10"), (4, "20:00:20"), (5, "20:00:30")]
     views = [ticket(1, upto, clock, "mesa_antiga") for upto, clock in points]
-    assert seen == [{"formato": 1, "marca": f"t.{n}", "miolo": desk_body(chain(), view)}
+    assert seen == [{"formato": 1, "marca": f"t.{n}", "miolo": live(view)}
                     for n, view in enumerate(views, 1)]
-    head, tail = shell(desk_title(chain()), views[0].aviso, DESK_STYLE)
-    assert pages == [(head + desk_body(chain(), views[0]) + tail).encode("utf-8")]
+    (secret,) = re.findall(r'<meta name="mesa-segredo" content="([^"]*)">',
+                           pages[0].decode("utf-8"))
+    head, tail = shell(desk_title(chain()), views[0].aviso, DESK_STYLE + ACTIONS_STYLE, secret)
+    assert pages == [(head + live(views[0]) + tail).encode("utf-8")]
     assert tela.read_text(encoding="utf-8") == render_ticket(views[-1])
     assert "Fita no evento 5." in said and said[1].startswith("T1 · Proposta · versão 1 · ")
     assert logged == [
@@ -166,17 +192,17 @@ def test_ds5_the_server_closes_when_the_terminal_ends_for_any_reason(
     code, said, logged, (server,) = run(monkeypatch, tela)
     assert (code, said) == (2, []) and server.socket.fileno() == -1
     assert state(server) == {"formato": 1, "marca": "t.1",
-                             "miolo": desk_body(chain(), ticket(name="mesa_antiga"))}
+                             "miolo": live(ticket(name="mesa_antiga"))}
     assert logged[-1] == "Mesa encerrada: a página deixa de receber resposta"
     assert tela.read_text(encoding="utf-8") == "minha"
     calls = 0
 
-    def broken(chain_now: ChainView, view: TicketView) -> str:
+    def broken(chain_now: ChainView, view: TicketView, before: str, after: str) -> str:
         nonlocal calls
         calls += 1
         if calls == 3:
             raise RuntimeError("defeito")
-        return desk_body(chain_now, view)
+        return desk_body(chain_now, view, before, after)
 
     def typed(server: ThreadingHTTPServer) -> Iterator[str]:
         yield "avancar"
@@ -189,10 +215,10 @@ def test_ds5_the_server_closes_when_the_terminal_ends_for_any_reason(
     assert calls == 3 and [one.socket.fileno() for one in held] == [-1]
 
 
-def test_ds6_no_request_makes_a_decision_only_the_keyboard_does(
+def test_ds6_no_request_without_the_whole_barrier_makes_a_decision(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Pedidos de todo tipo não emitem decisão; «confirmar» no teclado emite exatamente uma."""
+    """Sem passar a barreira inteira, nenhum pedido emite decisão; o teclado emite exatamente uma."""
     issued: list[Action] = []
 
     def spy(action: Action, **kwargs: Any) -> HumanDecision:
@@ -204,8 +230,17 @@ def test_ds6_no_request_makes_a_decision_only_the_keyboard_does(
 
     def knock(server: ThreadingHTTPServer) -> None:
         for method in ("GET", "POST", "PUT", "DELETE", "PATCH"):
-            for path in ("/", "/estado", "/confirmar", "/estado?confirmar=1"):
+            for path in ("/", "/estado", "/confirmar", "/estado?confirmar=1", "/acao"):
                 fetch(server, method, path)
+        line, mark = f"confirmar 1 {DIGEST}", str(state(server)["marca"])
+        secret = {"X-Mesa-Segredo": key(server)}
+        assert post(server, line, mark=mark)[0] == 403
+        for lacking in ("Origin", "X-Mesa-Marca", "Content-Length"):
+            assert post(server, line, mark=mark, headers=secret, drop=(lacking,))[0] in (400, 403)
+        assert post(server, line, mark=mark, headers={**secret, "Sec-Fetch-Site": "cross-site"}
+                    )[0] == 403
+        assert post(server, line, mark=mark, headers={**secret, "Origin": "http://evil.example"}
+                    )[0] == 403
         counts.append(len(issued))
         labels.append("Boleta T1 · Em execução" in str(state(server)["miolo"]))
 
@@ -239,3 +274,373 @@ def test_ds7_each_start_marks_its_states_with_a_fresh_name(
     names = [mark.rsplit(".", 1) for mark in marks]
     assert [serial for _, serial in names] == ["1", "1", "1"]
     assert len({name for name, _ in names}) == 3 and all(len(name) == 8 for name, _ in names)
+
+
+def key(server: ThreadingHTTPServer) -> str:
+    """O segredo da partida, lido de onde a página o lê: a `meta` do documento."""
+    page = fetch(server, "GET", "/")[2].decode("utf-8")
+    (found,) = re.findall(r'<meta name="mesa-segredo" content="([^"]*)">', page)
+    return str(found)
+
+
+def page(server: ThreadingHTTPServer, line: str, mark: str | None = None,
+         secret: str | None = None) -> tuple[int, list[str]]:
+    """Pedido como o da página: segredo do documento e a marca dada (ou a do estado de agora)."""
+    seen = str(state(server)["marca"]) if mark is None else mark
+    status, _, body, _ = post(server, line, mark=seen, headers={
+        "X-Mesa-Segredo": key(server) if secret is None else secret})
+    return status, body.decode("utf-8").splitlines()
+
+
+class Talk:
+    """Resultado de uma conversa: o que foi dito a cada passo, o estado final e o recibo."""
+
+    def __init__(self) -> None:
+        self.answers: list[list[str]] = []
+        self.final: dict[str, object] = {}
+        self.kinds: list[Event] = []
+        self.said: list[str] = []
+
+
+def talk(monkeypatch: pytest.MonkeyPatch, tela: Path, steps: list[tuple[str, str]],
+         name: str = "mesa_trava") -> Talk:
+    """Roda os passos, cada um pelo teclado ou pela página, e guarda o que o terminal disse."""
+    result = Talk()
+    sessions: list[ReplaySession] = []
+
+    class Spy(ReplaySession):
+        """Sessão de verdade que se deixa achar depois, para o teste ler o recibo."""
+
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            sessions.append(self)
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        for origin, line in steps:
+            start = len(result.said)
+            if origin == KEYS:
+                yield line
+                result.answers.append(result.said[start:])
+            else:
+                status, lines = page(server, line)
+                assert status == 200 and result.said[start] == ECHO + line
+                assert result.said[start + 1:] == lines
+                result.answers.append(lines)
+        result.final = state(server)
+        yield "sair"
+
+    monkeypatch.setattr(opener, "ReplaySession", Spy)
+    assert run(monkeypatch, tela, typed, args=point(name), said=result.said)[0] == 0
+    result.kinds = [event.kind for event in sessions[-1].receipt("T1").events]
+    return result
+
+
+GOOD = "fd1fa10e0dd4"
+ORDER = "T1:BOVAK1500:1"
+CASES: list[tuple[list[str], str, str]] = [
+    ([], "confirmar 9 " + GOOD, "Versão desconhecida nesta boleta. Nada foi enviado ao motor."),
+    ([], "confirmar x " + GOOD, "Versão desconhecida nesta boleta. Nada foi enviado ao motor."),
+    ([], "confirmar 1 " + GOOD[:11], "O resumo digitado não é o da versão 1: confira os 12 "
+     "caracteres da tela. Nada foi enviado ao motor."),
+    ([], "confirmar 1 000000000000", "O resumo digitado não é o da versão 1: confira os 12 "
+     "caracteres da tela. Nada foi enviado ao motor."),
+    ([], "confirmar", HELP), ([], "confirmar 1", HELP), ([], "alterar", HELP),
+    ([], "alterar limite", HELP), ([], "cancelar", HELP), ([], "avancar 2", HELP),
+    ([], "alterar BOVAK9999 preco 3,10", "Alteração recusada: série ou valor inválido."),
+    ([], "alterar BOVAK1500 preco abc", "Alteração recusada: série ou valor inválido."),
+    ([], "alterar BOVAK1500 quantidade 1,5", "Alteração recusada: série ou valor inválido."),
+    ([], "alterar BOVAK1500 quantidade 0", "Alteração recusada: valor fora do permitido."),
+    ([], "alterar BOVAK1500 preco 3,10",
+     "Alteração aceita: versão nova; a confirmação anterior não vale."),
+    ([], "alterar limite 205", "Alteração aceita: versão nova; a confirmação anterior não vale."),
+    ([], "cancelar " + ORDER, "Ordem desconhecida nesta boleta. Nada foi enviado ao motor."),
+    ([], "confirmar 1 " + GOOD, f"Confirmada a versão 1 (resumo {GOOD})."),
+    (["confirmar 1 " + GOOD], "confirmar 1 " + GOOD, "Recusada pelo motor: estado incompatível."),
+    (["confirmar 1 " + GOOD], "cancelar " + ORDER,
+     f"Cancelamento pedido para a ordem {ORDER}; vale quando o simulador confirmar."),
+    (["confirmar 1 " + GOOD, "cancelar " + ORDER], "cancelar " + ORDER,
+     "Recusada pelo motor: ordem não cancelável."),
+    (["confirmar 1 " + GOOD], "alterar BOVAK1500 preco 3,10",
+     "Alteração recusada: estado incompatível."),
+    (["alterar BOVAK1500 preco 3,10"], "confirmar 1 " + GOOD,
+     "Recusada pelo motor: limites assinados."),
+    (["avancar", "avancar"], "avancar", "A fita acabou."),
+    ([], "avancar", "Fita no evento 3."),
+]
+
+
+@pytest.mark.parametrize(("before", "line", "first"), CASES,
+                         ids=[f"{len(case[0])}_{case[1].replace(' ', '_')}" for case in CASES])
+def test_ds8_the_page_gets_the_same_sentences_the_keyboard_gets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: list[str], line: str, first: str,
+) -> None:
+    """Paridade: a mesma linha, pelo teclado ou pela página, dá as mesmas frases e o mesmo recibo."""
+    typed = talk(monkeypatch, tmp_path / "a.html", [*((KEYS, text) for text in before),
+                                                    (KEYS, line)])
+    asked = talk(monkeypatch, tmp_path / "b.html", [*((KEYS, text) for text in before),
+                                                    (PAGE, line)])
+    only = talk(monkeypatch, tmp_path / "c.html", [*((PAGE, text) for text in before),
+                                                   (PAGE, line)])
+    assert typed.answers[-1][0] == first
+    assert typed.answers == asked.answers == only.answers
+    assert typed.final == asked.final == only.final
+    assert typed.kinds == asked.kinds == only.kinds
+    assert [text for text in asked.said if text.startswith(ECHO)] == [ECHO + line]
+    assert not any(text.startswith(ECHO) for text in typed.said)
+
+
+def test_ds9_a_request_made_from_a_screen_that_is_no_longer_current_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Marca velha, mesmo com versão e resumo ainda válidos: recusa do executor, nada no motor."""
+    got: list[tuple[int, list[str]]] = []
+    marks: list[str] = []
+    result = Talk()
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        marks.append(str(state(server)["marca"]))
+        yield "avancar"
+        marks.append(str(state(server)["marca"]))
+        for mark in (marks[0], "x.2", "t.3", "", "T.2"):
+            got.append(page(server, "confirmar 1 " + GOOD, mark=mark))
+        marks.append(str(state(server)["marca"]))
+        got.append(page(server, "confirmar 1 " + GOOD, mark=marks[1]))
+        marks.append(str(state(server)["marca"]))
+        yield "sair"
+
+    code, said, _, _ = run(monkeypatch, tmp_path / "t.html", typed, args=point("mesa_trava"),
+                           said=result.said)
+    assert code == 0 and marks == ["t.1", "t.2", "t.2", "t.3"]
+    assert got[:5] == [(200, [STALE])] * 5
+    assert got[5][0] == 200 and got[5][1][0] == f"Confirmada a versão 1 (resumo {GOOD})."
+    assert said.count(STALE) == 5 and said.count(ECHO + "confirmar 1 " + GOOD) == 6
+    assert sum(text.startswith("Confirmada") for text in said) == 1
+
+
+def confirms(monkeypatch: pytest.MonkeyPatch, tela: Path, typed: Typed) -> tuple[list[str], int]:
+    """Roda a sessão `mesa_trava`; devolve o que o terminal disse e quantas confirmações o recibo tem."""
+    sessions: list[ReplaySession] = []
+
+    class Spy(ReplaySession):
+        """Sessão de verdade que se deixa achar depois, para o teste ler o recibo."""
+
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            sessions.append(self)
+
+    monkeypatch.setattr(opener, "ReplaySession", Spy)
+    code, said, _, _ = run(monkeypatch, tela, typed, args=point("mesa_trava"))
+    assert code == 0
+    kinds = [event.kind for event in sessions[-1].receipt("T1").events]
+    return said, kinds.count(Event.CONFIRM)
+
+
+def test_ds10_the_same_confirmation_twice_is_accepted_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Duplicidade pelo fio: o mesmo pedido repetido, com a marca de antes ou com a nova."""
+    got: list[tuple[int, list[str]]] = []
+    line = "confirmar 1 " + GOOD
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        old = str(state(server)["marca"])
+        got.append(page(server, line, mark=old))
+        got.append(page(server, line, mark=old))
+        got.append(page(server, line))
+        yield line
+        yield "sair"
+
+    said, confirmed = confirms(monkeypatch, tmp_path / "t.html", typed)
+    assert confirmed == 1 and got[0][1][0] == f"Confirmada a versão 1 (resumo {GOOD})."
+    assert got[1] == (200, [STALE])
+    assert got[2][0] == 200 and got[2][1][0] == "Recusada pelo motor: estado incompatível."
+    assert said.count("Recusada pelo motor: estado incompatível.") == 2
+    assert sum(text.startswith("Confirmada") for text in said) == 1
+
+
+def test_ds11_many_confirmations_at_once_from_the_page_are_accepted_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Oito pedidos iguais ao mesmo tempo, todos com a marca certa: um aceito, sete recusados."""
+    got: list[tuple[int, list[str]]] = []
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        mark, secret, ready = str(state(server)["marca"]), key(server), threading.Barrier(8)
+
+        def click() -> None:
+            ready.wait(10)
+            got.append(page(server, "confirmar 1 " + GOOD, mark=mark, secret=secret))
+
+        threads = [threading.Thread(target=click, daemon=True) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(10)
+        yield "sair"
+
+    said, confirmed = confirms(monkeypatch, tmp_path / "t.html", typed)
+    assert confirmed == 1 and len(got) == 8 and all(status == 200 for status, _ in got)
+    accepted = [lines for _, lines in got if lines[0].startswith("Confirmada")]
+    assert len(accepted) == 1 and [lines for _, lines in got if lines == [STALE]] == [[STALE]] * 7
+    assert said.count(ECHO + "confirmar 1 " + GOOD) == 8 and said.count(STALE) == 7
+
+
+def test_ds12_keyboard_and_page_confirming_together_fifty_times_one_is_accepted_each_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Teclado e página ao mesmo tempo, 50 rodadas: sempre uma confirmação no recibo, uma recusa."""
+    line = "confirmar 1 " + GOOD
+    losers: set[str] = set()
+    for turn in range(50):
+        got: list[tuple[int, list[str]]] = []
+
+        def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+            mark, secret, ready = str(state(server)["marca"]), key(server), threading.Barrier(2)
+
+            def click() -> None:
+                ready.wait(10)
+                got.append(page(server, line, mark=mark, secret=secret))
+
+            thread = threading.Thread(target=click, daemon=True)
+            thread.start()
+            ready.wait(10)
+            yield line
+            thread.join(10)
+            yield "sair"
+
+        said, confirmed = confirms(monkeypatch, tmp_path / f"t{turn}.html", typed)
+        assert confirmed == 1 and len(got) == 1 and got[0][0] == 200, turn
+        assert sum(text.startswith("Confirmada") for text in said) == 1, turn
+        refused = [text for text in said if text in (STALE, "Recusada pelo motor: estado "
+                                                     "incompatível.")]
+        assert len(refused) == 1, turn
+        losers.add(refused[0])
+    assert losers <= {STALE, "Recusada pelo motor: estado incompatível."}
+
+
+def test_ds13_the_page_cannot_end_the_terminal_or_use_a_verb_outside_the_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """«sair» e verbo de fora pela página: 400 na barreira; o terminal segue, sem eco."""
+    got: list[int] = []
+    after: list[tuple[int, list[str]]] = []
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        for line in ("sair", "SAIR", "sair agora", "montar 1 BOVAK1500 compra 3,09", "ajuda", ""):
+            got.append(page(server, line)[0])
+        after.append(page(server, "avancar"))
+        yield "avancar"
+        yield "sair"
+
+    code, said, _, _ = run(monkeypatch, tmp_path / "t.html", typed, args=point("mesa_trava"))
+    assert code == 0 and got == [400] * 6
+    assert after[0][0] == 200 and after[0][1][0] == "Fita no evento 3."
+    assert [text for text in said if text.startswith(ECHO)] == [ECHO + "avancar"]
+    assert "Fita no evento 4." in said
+
+
+def test_ds14_the_secret_is_per_start_and_only_the_document_carries_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Segredo sorteado a cada partida, só no documento; sem ele ou com outro, 403 e nenhum eco."""
+    keys: list[str] = []
+    got: list[int] = []
+    leaks: list[bool] = []
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        keys.append(key(server))
+        leaks.append(keys[-1] in fetch(server, "GET", "/estado")[2].decode("utf-8"))
+        wrong = keys[-1][:-1] + ("A" if keys[-1][-1] != "A" else "B")
+        got.extend(page(server, "avancar", secret=other)[0] for other in (
+            wrong, "", keys[0] if len(keys) > 1 else "x" * 43))
+        got.append(post(server, "avancar", mark=str(state(server)["marca"]),
+                        drop=("X-Mesa-Segredo",))[0])
+        yield "sair"
+
+    said: list[str] = []
+    logged: list[str] = []
+    for n in range(3):
+        code, _, log, _ = run(monkeypatch, tmp_path / f"t{n}.html", typed, said=said, boot=None)
+        assert code == 0
+        logged += log
+    assert len(set(keys)) == 3 and all(re.fullmatch(r"[A-Za-z0-9_-]{43}", one) for one in keys)
+    assert got == [403] * 12 and leaks == [False] * 3
+    assert not any(text.startswith(ECHO) for text in said)
+    assert not any(one in text for one in keys for text in (*said, *logged))
+
+
+def test_ds15_every_warning_and_limit_is_kept_on_the_way_to_the_confirmation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cotação antiga na revisão e na resposta, sem bloquear; limite estourado tira o botão."""
+    bodies: list[str] = []
+    got: list[tuple[int, list[str]]] = []
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        yield "avancar"
+        yield "avancar"
+        bodies.append(str(state(server)["miolo"]))
+        got.append(page(server, f"confirmar 1 {DIGEST}"))
+        yield "sair"
+
+    assert run(monkeypatch, tmp_path / "a.html", typed)[0] == 0
+    old = read(bodies[0][bodies[0].index('<details id="revisao">'):])
+    assert old.text["revisao.pernas.1"] == (
+        "Venda 100 BOVAK1550 a 1,05 · guarda da perna: Cautela: cotação antiga")
+    assert old.text["revisao.mercado"] == "Cautela: cotação antiga"
+    assert old.classes["revisao.mercado"] == {"cautela"}
+    assert old.text["revisao.avanco"] == "Pode confirmar"
+    assert f'data-acao="confirmar 1 {DIGEST}"' in bodies[0]
+    assert got[0][1][:3] == [
+        f"Confirmada a versão 1 (resumo {DIGEST}).",
+        f"T1 · Em execução · versão 1 · resumo {DIGEST} · 05/11/2026 20:00:20 UTC · "
+        "Não se aplica: Em execução",
+        "Mercado para esta boleta: Cautela: cotação antiga"]
+
+    def over(server: ThreadingHTTPServer) -> Iterator[str]:
+        got.append(page(server, "alterar BOVAK1500 preco 3,10"))
+        bodies.append(str(state(server)["miolo"]))
+        yield "sair"
+
+    assert run(monkeypatch, tmp_path / "b.html", over, args=point("mesa_trava"))[0] == 0
+    assert got[1][1][1].endswith("· Não avança: limites assinados")
+    blocked = read(bodies[1][bodies[1].index('<details id="revisao">'):])
+    assert blocked.text["revisao.sem_botao"] == (
+        "Não há o que confirmar agora: Não avança: limites assinados.")
+    assert 'data-acao="confirmar' not in bodies[1] and "Revisar a versão 2 antes" in bodies[1]
+
+
+def test_ds16_a_defect_in_what_is_typed_rises_and_the_server_still_closes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Defeito na fonte das linhas: sobe por `main`, com o servidor fechado antes."""
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        yield "avancar"
+        raise LookupError("fonte quebrada")
+
+    held: list[ThreadingHTTPServer] = []
+    with pytest.raises(LookupError, match="fonte quebrada"):
+        run(monkeypatch, tmp_path / "t.html", typed, held=held)
+    assert [server.socket.fileno() for server in held] == [-1]
+
+
+def test_ds17_without_a_given_voice_the_terminal_speaks_on_standard_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Sem `say`, as frases e o eco da página saem na saída padrão, uma por linha."""
+    held: list[ThreadingHTTPServer] = []
+
+    def serve(board: Board, number: int, secret: str, ask: Ask) -> ThreadingHTTPServer:
+        held.append(quick(real_serve(board, number, secret, ask)))
+        return held[-1]
+
+    def lines() -> Iterator[str]:
+        assert page(held[-1], "avancar")[0] == 200
+        yield "sair"
+
+    monkeypatch.setattr(script, "serve", serve)
+    assert script.main([*point("mesa_trava"), "--strikes", "10", "--tela",
+                        str(tmp_path / "t.html"), "--porta", "0"], lines=lines(), boot="t") == 0
+    shown = capsys.readouterr().out.splitlines()
+    assert shown[0] == HELP and shown[2:4] == [ECHO + "avancar", "Fita no evento 3."]
+    assert len(shown) == 5 and shown[4].startswith("T1 · Proposta · versão 1 · ")

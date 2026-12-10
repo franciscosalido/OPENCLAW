@@ -36,8 +36,11 @@ def desk_title(chain: ChainView) -> str:
     return f"Mesa · {chain.ativo} · vencimento {chain.vencimento:%d/%m/%Y}"
 
 
-def desk_body(chain: ChainView, ticket: TicketView) -> str:
-    """Miolo da Mesa: navegação, cadeia com as pernas marcadas e a boleta."""
+def desk_body(chain: ChainView, ticket: TicketView, before: str = "", after: str = "") -> str:
+    """Miolo da Mesa: navegação, cadeia com as pernas marcadas e a boleta.
+
+    Esqueleto do passo vermelho: `before` e `after` ainda não entram na seção da boleta.
+    """
     if any((leg.ativo, leg.vencimento) != (chain.ativo, chain.vencimento)
            for leg in ticket.pernas):
         raise DeskRefusal("a boleta e a cadeia são de ativos ou vencimentos diferentes")

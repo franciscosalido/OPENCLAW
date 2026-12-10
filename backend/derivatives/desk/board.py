@@ -11,6 +11,10 @@ ALIVE = "Ao vivo · última resposta do servidor às {} (hora deste computador).
 STOPPED = ("TELA PARADA · sem resposta do servidor. Última resposta: {} (hora deste "
            "computador). O que aparece abaixo é o último estado recebido e pode estar velho.")
 NEVER = "nenhuma"
+FROZEN = ('<p class="congelado alerta" role="alert">TELA PARADA · congelada às '
+          f'<span class="hora">{NEVER}</span> (hora deste computador): isto não vale para '
+          "confirmar. Os botões desta página estão desligados.</p>")
+AIM, QUIET = "Escolha na boleta o que alterar.", "Nenhum pedido feito por esta página."
 SCRIPT = (
     '(function(){"use strict";'
     'var main=document.getElementById("mesa"),pulse=document.getElementById("pulso"),mark=null;'
@@ -42,8 +46,11 @@ STYLE = (
 )
 
 
-def shell(title: str, notice: str, style: str) -> tuple[str, str]:
-    """Começo e fim do documento vivo; o miolo publicado entra entre os dois."""
+def shell(title: str, notice: str, style: str, secret: str = "") -> tuple[str, str]:
+    """Começo e fim do documento vivo; o miolo publicado entra entre os dois.
+
+    Esqueleto do passo vermelho: o segredo ainda não é usado.
+    """
     hour = f'<span class="hora">{NEVER}</span>'
     head = "".join((
         '<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8">',
@@ -76,6 +83,10 @@ class Board:
     def document(self) -> bytes:
         """O documento inteiro, com o miolo corrente."""
         return (self._head + self._frame()[1] + self._tail).encode("utf-8")
+
+    def mark(self) -> str:
+        """A marca do miolo corrente; é com ela que um pedido da página tem de chegar."""
+        raise NotImplementedError
 
     def state(self) -> bytes:
         """O estado que a página busca: formato, marca e miolo."""
