@@ -1013,6 +1013,34 @@ de decisão antes de dado real (M4).
   cartão do planejador: MESA-05.2** (seções na página, navegação, script, de onde vem a âncora,
   prova de uso do M2), prototipado sobre a árvore prevista; o PR só abre quando o 04B tiver
   árvore final. **Não começado.**
+- **MESA-05.1, Adendo 1 emitido em 11/12/2026** (bundle OKF local
+  `reports/knowledge/derivativos/cards/mesa-05-1/adendo1/`, com os dois patches; anexos da rodada
+  presencial em `reports/fase04/MESA-05.1/planejador/adendo1/`; cópia de referência no projeto,
+  `claude/derivativos/cards/MESA-05.1_ADENDO_1.md`). **Origem:** revisão adversarial remota do PR
+  #228 (`RELATORIO_REVISOR_MESA-05.1_f57ad62.md`): desenho e isolamento ok; **NO-GO de integração**
+  por B1 e B2. PR #228 em rascunho, cabeça `f57ad62` (árvores `c8ff8e8`, `7ae2229`), conferido por
+  mim; PR #227 intocado (`eda841f`). **Achados, reproduzidos pelo planejador:** B1 (R8) preço
+  `-1.50`, `0`, `0.00` ou `1.505` numa cadeia válida saía ÍNTEGRO → `preco` passa ao tipo de preço
+  do motor (`Annotated[Money, Field(gt=0)]`), esquema republicado (SHA `d5b12f43…b954`); B2 fato
+  externo na conta (`session.external`) não mudava a visão (+200 COMPRADA) → `PositionsRefusal("fato
+  externo na conta, saldo desconhecido: <séries>")`. Patch do revisor aplicado byte a byte na
+  produção; acréscimo do planejador: controle positivo no rv5 (`0.01`, `1.500`, `1E+1` seguem
+  aceitos). **Decisão vetável V-4 (Francisco):** B2 recusa a conta inteira (coerente com a V-3);
+  recusar só as séries com fato exige regra de consolidação, cartão próprio. **Árvores novas:**
+  vermelho do adendo `8935673`, verde do adendo `f3c0c60` (4 commits sobre a `9c15aa7`). **Números:**
+  vermelho 4 falham e 1.369 passam, sem erro de coleta (rv5, rv10, pv12, pv13); verde 1.373; suíte
+  12.387 passam, 16 pulados; `mypy` 201; `pyright` 0; **66 mutantes** (os 61 + R38, R39, Q25, Q26,
+  Q27) derrubados, controle INVALIDO; `positions_view.py` 124 de 125. **Junção prevista sobre
+  `fec0d29`, recalculada (a `a828f82` não vale mais):** árvore `586c38b`; 1.442; suíte 12.456 / 16;
+  `mypy` 202; `pyright` 0. **Roteiro v2** (`f6619c4f…715d`) **e executa v2** (`21c84f28…494304`):
+  ensaio de 20 casos e 27 rodadas, todos como esperado (inclui «adendo ainda não publicado» →
+  STOP-B); rodada inteira de verdade do passo do Mac (`ROTEIRO=OK`, 62 etapas e 1 pulada,
+  `ACEITE_MAC=OK`). No Mac (VM Linux aarch64): patches dão as mesmas árvores; 4/1.369 e 1.373; a
+  linha nova para em STOP-R4; a linha antiga do §11 do supercartão responde «SHA do executa
+  difere» (v1 movida para `planejador/v1_substituida/`). **Arquivos do cartão e do adendo só no
+  computador** (`reports/` fica fora do Git), conforme a regra de Francisco de 11/12. **Não
+  testado:** macOS, `zsh`, Docker e `gh` de verdade. **Próximo do planejador: MESA-05.2**, sobre a
+  árvore prevista `586c38b`; o PR só abre quando 04B e 05.1 tiverem árvore final. **Não começado.**
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
