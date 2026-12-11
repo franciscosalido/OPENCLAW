@@ -360,7 +360,8 @@ Os 6 arquivos são novos: nenhum arquivo existente muda. Um commit por patch.
 4. O PR — um, em RASCUNHO, contra a main
 Título: MESA-05.1 — núcleo de leitura de Posições e Recibo (rascunho; integra depois do MESA-04B)
 Corpo (cole):
-  Cartão: claude/derivativos/cards/MESA-05.1_SUPERCARD.md (planejador, 11/12/2026). Base: main 9c15aa7.
+  Cartão: docs/knowledge/derivativos/cards/mesa-05-1/MESA-05.1_SUPERCARD.md, no ramo
+  docs/dl4-current-state (planejador, 11/12/2026). Base: main 9c15aa7.
   RASCUNHO, SEM MERGE. Ordem de integração fixada pelo revisor: Adendo 2 → 04B → 05.1 → 05.2.
   Duas visões tipadas, sem HTML e sem servidor: positions_view e receipt_view (cadeia conferida por
   load_rows: íntegro ou adulterado). Só 6 arquivos novos, fora de desk/. Simulador D0.
