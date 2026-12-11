@@ -1,4 +1,5 @@
 """Montar pela cadeia na página da Mesa (MESA-04B): a oferta vira botão que só junta um pedido."""
+import hashlib
 import json
 import re
 import threading
@@ -20,7 +21,7 @@ from backend.derivatives.desk.chain_view import ChainView, chain_view
 from backend.derivatives.desk.page import PREFIX, DeskRefusal, desk_body, render_desk
 from backend.derivatives.desk.server import MAX_BODY, command
 from backend.derivatives.desk.turns import ECHO, STALE
-from backend.derivatives.ticket.screen import ticket_body
+from backend.derivatives.ticket.screen import render_ticket, ticket_body
 from backend.derivatives.ticket.view import TicketView, ticket_view
 from tests.unit.derivatives.desk.test_chain_view import DATA
 from tests.unit.derivatives.desk.test_page import chain, ticket
@@ -283,16 +284,22 @@ def test_pa9_a_session_whose_series_is_not_the_one_on_the_chain_does_not_stay_on
     assert (code, said, held) == (2, [], [])
     assert logged == ["Mesa não aberta: " + WRONG + "BOVAK1550"]
     got: list[int] = []
+    answered = threading.Event()
 
     def typed(server: ThreadingHTTPServer) -> Iterator[str]:
-        got.append(page(server, ASK)[0])
+        try:
+            got.append(page(server, ASK)[0])
+        finally:
+            answered.set()
         yield "sair"
 
     code, said, logged, held = run(monkeypatch, tmp_path / "b.html", typed,
                                    args=args(tampered(tmp_path, "BOVAK1540", "154.50")))
     assert code == 2 and "Mesa encerrada: " + WRONG + "BOVAK1540" in logged
     assert logged[-1] == "Mesa encerrada: a página deixa de receber resposta"
-    assert said.count(ACCEPTED) == 1 and got and got[0] in (200, 503)
+    # quem encerra aqui é a Mesa, não o «sair»: o script volta antes de a resposta do pedido
+    # chegar a quem pediu. O teste espera essa resposta (corrida do teste, vista em 11/12).
+    assert answered.wait(10) and said.count(ACCEPTED) == 1 and got and got[0] in (200, 503)
     assert [one.socket.fileno() for one in held] == [-1]
 
 
@@ -305,3 +312,64 @@ def test_pa10_the_ticket_no_longer_says_that_nothing_alters_an_order() -> None:
     for html in (ticket_body(assembling()), render_desk(view, ticket()),
                  desk_body(view, assembling(), FROZEN, actions(assembling()), True)):
         assert html.count(new) == 1 and "Não envia, não altera" not in html
+
+
+REPEATED = "série repetida na cadeia"
+BASE_PAGES = {  # SHA-256 das páginas estáticas na 9c15aa7 (medido na base, por fora deste arquivo)
+    "cadeia": "8c9d44a7b61018b87419da9ad17ff8d7cb9344f11a562a33d54301dd96df70d6",
+    "mesa": "589d9caf69513ac10a39c303f2efa3f93f2c605ac1e54f52f7a4e22d939689a4",
+    "boleta": "656e23d2987d3f5dc47040274c09a4dece033eba5998021507c5e9c2c06d6c2e"}
+
+
+def test_pa11_a_series_repeated_in_the_chain_closes_the_desk_whatever_the_order() -> None:
+    """Código de série repetido na cadeia: recusa antes de desenhar, em qualquer ordem das linhas.
+
+    Achado A1 do revisor: a conferência valia para a última ocorrência; repetida num strike
+    abaixo do da perna, a página saía sem recusa e com dois botões de mesmo nome.
+    """
+    view, good = chain(), assembling()
+
+    def renamed(strike: str, kind: str, name: str) -> ChainView:
+        lines = tuple(
+            line.model_copy(update={kind: getattr(line, kind).model_copy(update={"serie": name})})
+            if line.strike == D(strike) else line for line in view.linhas)
+        return view.model_copy(update={"linhas": lines})
+
+    cases = [renamed("147.5", "call", "BOVAK1500"), renamed("152.5", "call", "BOVAK1500"),
+             renamed("145.0", "call", "BOVAK1550"), renamed("150.0", "put", "BOVAK1500"),
+             renamed("152.5", "put", "BOVAW1500"), renamed("147.5", "call", "BOVAK1525")]
+    for broken in cases:
+        for pick in (False, True):
+            with pytest.raises(DeskRefusal) as refusal:
+                desk_body(broken, good, "", "", pick)
+            assert str(refusal.value) == REPEATED
+    for pick in (False, True):
+        names = [attrs["id"] for _, attrs, _ in offers(desk_body(view, good, "", "", pick))]
+        assert len(names) == len(set(names)) == (84 if pick else 0)
+    unique = renamed("147.5", "call", "BOVAK9999")
+    assert desk_body(unique, good, "", "", True).count('data-junta="BOVAK9999 ') == 2
+
+
+def test_pa12_static_pages_are_the_base_bytes_but_for_the_sentence_of_the_ticket() -> None:
+    """Cadeia, Mesa e boleta estáticas: os bytes da 9c15aa7, trocada só a frase do pé (R16).
+
+    Achado A2 do revisor: o estilo dos botões de oferta tinha ido parar na Mesa estática, que
+    não tem botão. O estilo é só do servidor.
+    """
+    old = "Tela gerada do replay. Não envia, não altera e não cancela ordem."
+    new = ("Tela gerada do replay. Quem envia, altera ou cancela ordem é o motor do simulador, "
+           "nunca esta tela.")
+    view, plain = chain(), ticket()
+    pages = {"cadeia": render_chain(view), "mesa": render_desk(view, plain),
+             "boleta": render_ticket(plain)}
+    assert sorted(pages) == sorted(BASE_PAGES)
+    for name, html in pages.items():
+        assert html.count(new) == (0 if name == "cadeia" else 1) and old not in html
+        assert "td button" not in html and "<button" not in html, name
+        restored = html.replace(new, old).encode("utf-8")
+        assert hashlib.sha256(restored).hexdigest() == BASE_PAGES[name], name
+    style = desk_page.OFFER_STYLE
+    assert style not in desk_page.DESK_STYLE and "td button" not in desk_page.DESK_STYLE
+    assert style == ("#cadeia td button{padding:0 .3rem;border:1px solid #8a929b;background:none;"
+                     "color:inherit;font-weight:inherit}"
+                     "#cadeia td button:disabled{border-color:transparent;cursor:not-allowed}")
