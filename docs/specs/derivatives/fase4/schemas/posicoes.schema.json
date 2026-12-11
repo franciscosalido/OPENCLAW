@@ -1,0 +1,184 @@
+{
+  "$defs": {
+    "Movement": {
+      "additionalProperties": false,
+      "description": "O que esta boleta executou na série: lado, unidades e a média que o motor informa.",
+      "properties": {
+        "lado": {
+          "$ref": "#/$defs/Side"
+        },
+        "lado_rotulo": {
+          "title": "Lado Rotulo",
+          "type": "string"
+        },
+        "preco_medio": {
+          "title": "Preco Medio",
+          "type": "string"
+        },
+        "quantidade": {
+          "exclusiveMinimum": 0,
+          "title": "Quantidade",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "lado",
+        "lado_rotulo",
+        "quantidade",
+        "preco_medio"
+      ],
+      "title": "Movement",
+      "type": "object"
+    },
+    "PositionRow": {
+      "additionalProperties": false,
+      "description": "Série com saldo na foto inicial ou com execução desta boleta, em unidades.\n\nSérie sem saldo e sem execução não tem linha: ausência não é saldo zero.",
+      "properties": {
+        "ativo": {
+          "title": "Ativo",
+          "type": "string"
+        },
+        "modalidade": {
+          "anyOf": [
+            {
+              "enum": [
+                "AMERICAN",
+                "EUROPEAN"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Modalidade"
+        },
+        "movimento": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Movement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "multiplicador": {
+          "exclusiveMinimum": 0,
+          "title": "Multiplicador",
+          "type": "integer"
+        },
+        "saldo": {
+          "title": "Saldo",
+          "type": "integer"
+        },
+        "saldo_inicial": {
+          "title": "Saldo Inicial",
+          "type": "integer"
+        },
+        "serie": {
+          "title": "Serie",
+          "type": "string"
+        },
+        "situacao": {
+          "$ref": "#/$defs/Standing"
+        },
+        "strike": {
+          "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[Ee][+-]?[0-9]+)?$",
+          "title": "Strike",
+          "type": "string"
+        },
+        "tipo": {
+          "enum": [
+            "CALL",
+            "PUT"
+          ],
+          "title": "Tipo",
+          "type": "string"
+        },
+        "vencimento": {
+          "format": "date",
+          "title": "Vencimento",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serie",
+        "ativo",
+        "tipo",
+        "modalidade",
+        "strike",
+        "vencimento",
+        "multiplicador",
+        "saldo_inicial",
+        "movimento",
+        "saldo",
+        "situacao"
+      ],
+      "title": "PositionRow",
+      "type": "object"
+    },
+    "Side": {
+      "description": "Sentido da perna.",
+      "enum": [
+        "BUY",
+        "SELL"
+      ],
+      "title": "Side",
+      "type": "string"
+    },
+    "Standing": {
+      "description": "Sentido do saldo da série.",
+      "enum": [
+        "COMPRADA",
+        "VENDIDA",
+        "ZERADA"
+      ],
+      "title": "Standing",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Posições simuladas da conta, vistas de uma boleta, no instante do replay.",
+  "properties": {
+    "aviso": {
+      "title": "Aviso",
+      "type": "string"
+    },
+    "boleta": {
+      "title": "Boleta",
+      "type": "string"
+    },
+    "conta": {
+      "title": "Conta",
+      "type": "string"
+    },
+    "formato": {
+      "const": 1,
+      "title": "Formato",
+      "type": "integer"
+    },
+    "instante": {
+      "format": "date-time",
+      "title": "Instante",
+      "type": "string"
+    },
+    "linhas": {
+      "items": {
+        "$ref": "#/$defs/PositionRow"
+      },
+      "title": "Linhas",
+      "type": "array"
+    }
+  },
+  "required": [
+    "formato",
+    "aviso",
+    "boleta",
+    "conta",
+    "instante",
+    "linhas"
+  ],
+  "title": "PositionsView",
+  "type": "object"
+}
