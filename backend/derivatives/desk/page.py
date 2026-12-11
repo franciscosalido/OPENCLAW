@@ -11,11 +11,15 @@ from backend.derivatives.ticket.view import TicketView
 
 CHAIN_ID, TICKET_ID, PREFIX = "cadeia", "boleta", "cadeia."
 COLUMN = {"BUY": "ask", "SELL": "bid"}
+OFFERS = {"bid": "venda", "ask": "compra"}
 _STYLE = (
     "nav{display:flex;gap:1.2rem;margin:0 0 1rem;padding:.5rem .9rem;background:#1a1d21}"
     "nav a{color:#fff;font-weight:700;text-decoration:none}"
     "section{margin:0 0 1.6rem;scroll-margin-top:.6rem}"
-    ".fora{margin:.5rem 0 0;font-size:.87rem;font-weight:600}" + GAP
+    ".fora{margin:.5rem 0 0;font-size:.87rem;font-weight:600}"
+    f"#{CHAIN_ID} td button{{padding:0 .3rem;border:1px solid #8a929b;background:none;"
+    "color:inherit;font-weight:inherit}"
+    f"#{CHAIN_ID} td button:disabled{{border-color:transparent;cursor:not-allowed}}" + GAP
 )
 DESK_STYLE = TICKET_STYLE + table_style(f"#{CHAIN_ID} ") + _STYLE
 
@@ -36,16 +40,23 @@ def desk_title(chain: ChainView) -> str:
     return f"Mesa · {chain.ativo} · vencimento {chain.vencimento:%d/%m/%Y}"
 
 
-def desk_body(chain: ChainView, ticket: TicketView, before: str = "", after: str = "") -> str:
+def desk_body(chain: ChainView, ticket: TicketView, before: str = "", after: str = "",
+              pick: bool = False) -> str:
     """Miolo da Mesa: navegação, cadeia com as pernas marcadas e a boleta.
 
     `before` e `after` entram na seção da boleta; a página estática não passa nenhum dos dois.
+    Com `pick`, cada oferta da cadeia vira botão que junta série, lado e preço ao pedido.
     """
     if any((leg.ativo, leg.vencimento) != (chain.ativo, chain.vencimento)
            for leg in ticket.pernas):
         raise DeskRefusal("a boleta e a cadeia são de ativos ou vencimentos diferentes")
     marks: Marks = desk_marks(ticket)
-    shown = {side.serie for line in chain.linhas for side in (line.call, line.put) if side}
+    shown = {side.serie: (kind, line.strike) for line in chain.linhas
+             for kind, side in (("CALL", line.call), ("PUT", line.put)) if side}
+    wrong = [leg.serie for leg in ticket.pernas
+             if shown.get(leg.serie, (leg.tipo, leg.strike)) != (leg.tipo, leg.strike)]
+    if wrong:
+        raise DeskRefusal("tipo ou strike da perna diferente do da cadeia: " + ", ".join(wrong))
     missing = [serie for serie in marks if serie not in shown]
     outside = (f'<p data-campo="{PREFIX}pernas_fora" class="fora cautela">Pernas da boleta fora '
                f'dos strikes mostrados: {escape(", ".join(missing))}.</p>') if missing else ""
@@ -54,7 +65,8 @@ def desk_body(chain: ChainView, ticket: TicketView, before: str = "", after: str
         f'<nav aria-label="Seções da Mesa"><a href="#{CHAIN_ID}">Cadeia</a>',
         f'<a href="#{TICKET_ID}">{escape(label)}</a></nav>',
         f'<section id="{CHAIN_ID}"><h2>Cadeia {escape(chain.ativo)}</h2><dl class="meta">',
-        chain_items(chain, PREFIX), "</dl>", chain_table(chain, marks, PREFIX), outside,
+        chain_items(chain, PREFIX), "</dl>",
+        chain_table(chain, marks, PREFIX, OFFERS if pick else None), outside,
         f'</section><section id="{TICKET_ID}">', before, ticket_body(ticket), after,
         "</section>"))
 

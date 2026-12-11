@@ -14,7 +14,7 @@ NAMES = (LOOPBACK, "localhost")
 SAME_SITE = ("same-origin", "none")
 HTML, JSON = "text/html; charset=utf-8", "application/json; charset=utf-8"
 TEXT, ACTION, MAX_BODY = "text/plain; charset=utf-8", "/acao", 512
-VERBS = ("alterar", "confirmar", "cancelar", "avancar")
+VERBS = ("alterar", "confirmar", "cancelar", "avancar", "montar")
 BUSY = "O terminal está ocupado; nada foi feito por este pedido.\n"
 _LENGTH = re.compile(r"[0-9]{1,3}")
 FIXED_HEADERS = (

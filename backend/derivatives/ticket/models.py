@@ -212,9 +212,16 @@ def _updated(draft: TicketDraft, changes: Mapping[FieldRef, object],
     return TicketDraft.model_validate(values | {"legs": tuple(legs)} | metadata)
 
 
+def apply_human_edits(draft: TicketDraft, changes: Mapping[FieldRef, object]) -> TicketDraft:
+    """Aplica e valida o conjunto de edições, trava os campos e incrementa a versão uma vez."""
+    if not changes:
+        raise ValueError("edição vazia")
+    return _updated(draft, changes, locked=draft.locked | set(changes), version=draft.version + 1)
+
+
 def apply_human_edit(draft: TicketDraft, field: FieldRef, value: object) -> TicketDraft:
     """Aplica e valida uma edição, trava o campo e incrementa a versão."""
-    return _updated(draft, {field: value}, locked=draft.locked | {field}, version=draft.version + 1)
+    return apply_human_edits(draft, {field: value})
 
 
 class MarketSuggestion(NamedTuple):
