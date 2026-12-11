@@ -327,7 +327,7 @@ def test_sv13_a_request_with_everything_right_reaches_who_decides_once(
     assert (desk.document(), desk.state()) == before and "allow" not in headers
     assert not any(name.startswith("access-control") for name in headers)
     assert TEXT == "text/plain; charset=utf-8" and ACTION == "/acao" and MAX_BODY == 512
-    assert VERBS == ("alterar", "confirmar", "cancelar", "avancar")
+    assert VERBS == ("alterar", "confirmar", "cancelar", "avancar", "montar")
     ANSWERS.append([])
     local = f"localhost:{server.server_port}"
     assert post(server, "avancar", headers={"Host": local, "Origin": f"http://{local}"},
@@ -405,7 +405,7 @@ def test_sv14_a_request_that_fails_the_barrier_never_reaches_who_decides(
     b"", b"sair", b"SAIR", b"Avancar", b"AVANCAR", b" avancar", b"avancar\n", b"avancar\r\n",
     b"avancar\navancar", b"avancar\rsair", b"avancar\tsair", b"avancar\x00", b"avancar\x0b",
     b"avancar\x85", "avancar sair".encode(), "avancar ".encode(),
-    "avançar".encode(), b"avancar\xff", b"\xef\xbb\xbfavancar", b"montar 1 X compra 1",
+    "avançar".encode(), b"avancar\xff", b"\xef\xbb\xbfavancar", b"montagem X Y compra 1",
     b"pausar", b"confirmar1 x", b"alterar\x7f", b"ajuda", b"avancar;sair",
     b"avancar \n", b"alterar limite 1\nsair", b"alterar limite 1\r\nsair", b"alterar limite\t1",
     b"alterar limite 1\x00", "alterar limite\u00a01".encode(), "alterar limite 1\u2028".encode(),
@@ -413,7 +413,7 @@ def test_sv14_a_request_that_fails_the_barrier_never_reaches_who_decides(
 ], ids=["vazio", "sair", "sair_maiusculo", "verbo_com_maiuscula", "verbo_maiusculo",
         "espaco_antes", "quebra_no_fim", "quebra_dupla_no_fim", "duas_linhas", "retorno_de_carro",
         "tabulacao", "nulo", "tab_vertical", "nel", "separador_de_linha", "espaco_duro",
-        "verbo_com_cedilha", "utf8_invalido", "bom", "montar_e_do_04b", "verbo_de_fora",
+        "verbo_com_cedilha", "utf8_invalido", "bom", "prefixo_de_verbo", "verbo_de_fora",
         "verbo_colado", "del", "ajuda", "ponto_e_virgula", "quebra_depois_do_espaco",
         "segunda_linha_depois_do_valor", "segunda_linha_com_retorno", "tabulacao_no_meio",
         "nulo_no_fim", "espaco_duro_no_meio", "separador_no_fim", "escape_de_terminal",

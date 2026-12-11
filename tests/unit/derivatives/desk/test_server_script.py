@@ -14,6 +14,7 @@ from loguru import logger
 
 import scripts.derivatives_desk_server as script
 import scripts.derivatives_ticket_terminal as opener
+from backend.derivatives.desk import actions as desk_actions
 from backend.derivatives.desk.actions import ACTIONS_STYLE, actions
 from backend.derivatives.desk.board import FROZEN, Board, shell
 from backend.derivatives.desk.chain_view import ChainView
@@ -40,7 +41,7 @@ KEYS, PAGE = "teclado", "página"
 
 def live(view: TicketView) -> str:
     """Miolo da Mesa viva: o da página estática com o aviso de congelada e as ações na boleta."""
-    return desk_body(chain(), view, FROZEN, actions(view))
+    return desk_body(chain(), view, FROZEN, actions(view), desk_actions.drafting(view))
 
 
 def point(name: str = "mesa_antiga", ticket_name: str = "T1", day: str = "2026-11-05",
@@ -198,12 +199,13 @@ def test_ds5_the_server_closes_when_the_terminal_ends_for_any_reason(
     assert tela.read_text(encoding="utf-8") == "minha"
     calls = 0
 
-    def broken(chain_now: ChainView, view: TicketView, before: str, after: str) -> str:
+    def broken(chain_now: ChainView, view: TicketView, before: str, after: str,
+               pick: bool) -> str:
         nonlocal calls
         calls += 1
         if calls == 3:
             raise RuntimeError("defeito")
-        return desk_body(chain_now, view, before, after)
+        return desk_body(chain_now, view, before, after, pick)
 
     def typed(server: ThreadingHTTPServer) -> Iterator[str]:
         yield "avancar"
@@ -533,7 +535,7 @@ def test_ds13_the_page_cannot_end_the_terminal_or_use_a_verb_outside_the_list(
     after: list[tuple[int, list[str]]] = []
 
     def typed(server: ThreadingHTTPServer) -> Iterator[str]:
-        for line in ("sair", "SAIR", "sair agora", "montar 1 BOVAK1500 compra 3,09", "ajuda", ""):
+        for line in ("sair", "SAIR", "sair agora", "pausar T1", "ajuda", ""):
             got.append(page(server, line)[0])
         after.append(page(server, "avancar"))
         yield "avancar"
