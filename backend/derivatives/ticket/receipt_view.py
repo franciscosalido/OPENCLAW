@@ -5,9 +5,9 @@ from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Annotated, Final, Literal, Self
 
-from pydantic import BeforeValidator, model_validator
+from pydantic import BeforeValidator, Field, model_validator
 
-from backend.derivatives.ticket.models import Instant, PositiveInt, _Frozen
+from backend.derivatives.ticket.models import Instant, Money, PositiveInt, _Frozen
 from backend.derivatives.ticket.receipt import ReceiptError, ReceiptEvent, dump_rows, load_rows
 from backend.derivatives.ticket.session import ReplaySession
 from backend.derivatives.ticket.state import Event, OrderState, TicketState
@@ -68,7 +68,7 @@ class ReceiptEntry(_Frozen):
     estado_ordem: OrderState | None
     execucao: str | None
     quantidade: PositiveInt | None
-    preco: Decimal | None
+    preco: Annotated[Money, Field(gt=0)] | None
     versao: PositiveInt | None
     resumo: str | None
     motivo: str | None

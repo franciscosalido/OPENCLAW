@@ -1,4 +1,5 @@
 """Visão de leitura das posições da conta de uma boleta: a foto inicial e o que ela executou."""
+import json
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -96,6 +97,9 @@ def positions_view(session: ReplaySession, ticket: str, now: datetime) -> Positi
                     if name != ticket and body["conta"] == position.account)
     if shared:
         raise PositionsRefusal("outra boleta na mesma conta: " + ", ".join(shared))
+    facts = [json.loads(event.payload) for event in session.facts.events]
+    if noticed := sorted({f["symbol"] for f in facts if f["account"] == position.account}):
+        raise PositionsRefusal("fato externo na conta, saldo desconhecido: " + ", ".join(noticed))
     done = {leg.symbol: leg for leg in engine.legs() if leg.executed}
     if stray := sorted(set(done) - {row.symbol for row in position.holdings}):
         raise PositionsRefusal("execução em série fora da foto: " + ", ".join(stray))
