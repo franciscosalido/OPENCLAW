@@ -917,6 +917,47 @@ de decisão antes de dado real (M4).
   tiver mudado nos caminhos do cartão. **Não testado:** macOS, `zsh`, Docker e `gh` de
   verdade. **O cartão de execução do Adendo 2 continua valendo** para quando Francisco
   liberar; os dois roteiros não rodam ao mesmo tempo no Mac.
+- **MESA-04B, Adendo 1 emitido em 11/12/2026**
+  (`claude/derivativos/cards/MESA-04B_ADENDO_1.md`; anexos no Mac em
+  `reports/fase04/MESA-04B/planejador/adendo1/`). **Origem:** revisão adversarial remota do
+  PR #227 (`RELATORIO_REVISOR_MESA-04B_c6f8cc8.md`): produção cumpre R1–R10, R12, R13 e
+  R15–R18; **NO-GO de integração** até este adendo. O PR #227 segue em rascunho, cabeça
+  `c6f8cc8` (árvores `fea56f1` e `1ed983b`, conferidas por mim no GitHub); os dois commits do
+  adendo **ainda não foram publicados** (quem publica é o implementador, pelo conector).
+  **Achados, todos reproduzidos pelo planejador antes de escrever:** A1 (R14) série repetida
+  na cadeia valia pela última linha (sem recusa e com `id` repetido, conforme a ordem) →
+  `DeskRefusal("série repetida na cadeia")`, teste PA11; A2 (R11 × R16) estilo dos botões de
+  oferta estava em `DESK_STYLE` e ia para a Mesa estática (+180 bytes) → `OFFER_STYLE` só no
+  script do servidor, teste PA12 (SHA das três páginas estáticas da `9c15aa7`, trocada a frase
+  do R16); A3 (processo) o roteiro v1 não retoma o ramo que só existe no GitHub (cria da base,
+  STOP-B, depois STOP-R2) → roteiro e executa **v2** trazem o ramo antes, só para a frente, e
+  nunca criam o ramo. **A4, achado do planejador no ensaio:** o PA9 (teste do cartão, já no
+  PR) tem corrida: quando é a Mesa que encerra, o script volta antes de a resposta chegar à
+  thread do teste (1 falha em 30 sob carga; 3 de 3 com a resposta atrasada 0,3 s); corrigido
+  só no teste (espera a resposta), 0 em 60. **R11 reescrito:** páginas estáticas iguais byte a
+  byte às da `9c15aa7`, salvo a frase do R16. **Árvores novas:** vermelho do adendo `f709e60`,
+  verde do adendo `fccd0c3` (4 commits sobre a `9c15aa7`). **Números:** vermelho 3 falham e
+  1.375 passam, sem erro de coleta (PA11, PA12, DS1); verde 1.378; suíte 12.392 passam, 16
+  pulados; `mypy --strict` 199 arquivos; `pyright` 0 erros; **65 mutantes** (os 61 + P9, P10,
+  P11, R5) derrubados, controle INVALIDO; `page.py` 85 de 85 linhas; navegador 20 de 20 (inclui
+  «a perna escolhida sobrevive ao avanço da fita», informação do revisor, que entra no gabarito
+  do §10). **Junção prevista com o Adendo 2, recalculada (a `b9840e6` não vale mais):** árvore
+  `fec0d29`; Mesa, boleta e fronteiras 1.397; suíte 12.411 passam, 16 pulados; `mypy` 200
+  arquivos; `pyright` 0; `server.py` 169 linhas. **Roteiro v2** (`0793847b…1d9c`) **e executa
+  v2** (`f90812f7…8692`): ensaio com 19 casos e 27 rodadas, todas como esperado, incluindo
+  «ramo só no GitHub» com e sem o adendo, local atrás, divergência, ramo inexistente e sem
+  rede; rodada inteira de verdade do passo do Mac no caso previsto (`ROTEIRO=OK`, 60 etapas e
+  2 puladas, `ACEITE_MAC=OK`). No Mac, pela máquina Linux aarch64 do aplicativo: SHA dos
+  anexos conferido; os patches dão as mesmas árvores; 3 falham / 1.378 passam; a linha nova
+  para em STOP-R4 fora do Mac. **Os anexos da v1 foram movidos, sem mudar um byte, para
+  `planejador/v1_substituida/`** (a linha do §12 do supercartão passa a responder «SHA do
+  executa difere»). **Não testado:** macOS, `zsh`, Docker e `gh` de verdade. **Ordem fixada
+  pelo revisor:** integração Adendo 2 → 04B → 05.1 → 05.2, sem PR empilhado; rodada presencial
+  única depois (executa do Adendo 2 → executa v2 do 04B → merges pelo revisor → provas
+  humanas). **Próximo cartão do planejador: MESA-05.1** (visões tipadas de Posições e Recibo,
+  sem HTML, só arquivos novos, fora de `desk/`, PR em rascunho sobre a `9c15aa7`, caminhos
+  disjuntos do Adendo 2 e do 04B nos dois sentidos); depois o 05.2, prototipado sobre a
+  árvore prevista. **Não começados.** O nome «05B» continua sendo o da fase AG-0/AG-1.
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
