@@ -231,6 +231,10 @@ def test_rv5_an_intact_receipt_the_view_cannot_read_is_refused_in_words() -> Non
         (Event.VENUE_FILL, fill | {"price": " 1.50"}),
         (Event.VENUE_FILL, fill | {"price": "1,50"}),
         (Event.VENUE_FILL, fill | {"price": "+1.50"}),
+        (Event.VENUE_FILL, fill | {"price": "-1.50"}),
+        (Event.VENUE_FILL, fill | {"price": "0"}),
+        (Event.VENUE_FILL, fill | {"price": "0.00"}),
+        (Event.VENUE_FILL, fill | {"price": "1.505"}),
         (Event.VENUE_FILL, fill | {"state": "WORKING"}),
         (Event.VENUE_FILL, {key: item for key, item in fill.items() if key != "execution"}),
         (Event.VENUE_FILL, {key: item for key, item in fill.items() if key != "price"}),
@@ -253,6 +257,9 @@ def test_rv5_an_intact_receipt_the_view_cannot_read_is_refused_in_words() -> Non
         module.receipt_rows_view("T2", lines("rapido", "T1"))
     assert str(refusal.value) == "evento de outra boleta"
     assert issubclass(module.ReceiptViewRefusal, ValueError)
+    for price in ("0.01", "1.500", "1E+1"):  # o tipo de preço do motor aceita estas formas
+        rows = chain((Event.VENUE_FILL, fill | {"price": price}))
+        assert str(module.receipt_rows_view("T1", rows).linhas[0].preco) == price
 
 
 def test_rv6_events_the_official_sessions_do_not_have_are_read_as_the_engine_writes_them() -> None:
@@ -381,7 +388,7 @@ def test_rv10_json_round_trip_published_schema_and_format() -> None:
     generated = (json.dumps(schema, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
     assert SCHEMA.read_bytes() == generated
     assert sha256(generated).hexdigest() == (
-        "8d429a999f3398bbc9a0f133e682f3b119a8bd26bc3f1b3257bab1633291b15d")
+        "d5b12f4316fe2d108debfc7a492c44b5dff4c43d7c753b5859dfadc14b85b954")
 
 
 def test_rv11_the_models_refuse_a_view_that_contradicts_itself() -> None:

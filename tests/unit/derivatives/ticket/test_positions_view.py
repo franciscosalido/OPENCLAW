@@ -312,9 +312,22 @@ def test_pv12_module_reads_the_ticket_domain_and_draws_nothing() -> None:
                       if isinstance(node, ast.ImportFrom)})
     assert names == ["backend.derivatives.ticket.models", "backend.derivatives.ticket.session",
                      "backend.derivatives.ticket.view", "datetime", "decimal", "enum",
-                     "pydantic", "typing"]
+                     "json", "pydantic", "typing"]
     called = {node.func.attr for node in ast.walk(tree)
               if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
     assert called <= {"check_time", "engine", "reading", "summary", "items", "legs", "get",
-                      "append", "join"}
+                      "append", "join", "loads"}
     assert pv().POSITIONS_VIEW_FORMAT == 1
+
+
+def test_pv13_an_external_fact_on_the_account_makes_the_balance_unknown() -> None:
+    """Exercício ou aviso de conformidade na conta: recusa com a série, nunca o saldo de antes."""
+    session, end = played("bova_parcial")
+    assert [row.saldo for row in pv().positions_view(session, "T1", end).linhas] == [200, -100]
+    session.external("outra", "BOVAA1500", "f0", "exercise", -200, end)
+    assert len(pv().positions_view(session, "T1", end).linhas) == 2
+    session.external("sim", "BOVAA1500", "f1", "exercise", -200, end)
+    session.external("sim", "BOVAA1450", "f2", "compliance", 1, end)
+    with pytest.raises(pv().PositionsRefusal) as refusal:
+        pv().positions_view(session, "T1", end)
+    assert str(refusal.value) == "fato externo na conta, saldo desconhecido: BOVAA1450, BOVAA1500"
