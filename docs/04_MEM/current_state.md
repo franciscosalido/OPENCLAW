@@ -966,11 +966,11 @@ de decisão antes de dado real (M4).
   **Sem merge.** O GO de integração continua preso ao §9 do supercartão e à rodada presencial
   (executa v2).
 - **MESA-05.1: supercartão emitido em 11/12/2026**
-  **Onde o implementador lê, pelo GitHub (regra a partir de 11/12, por ordem de Francisco):**
-  bundle OKF do repositório, neste ramo, `docs/knowledge/derivativos/cards/mesa-05-1/` (cartão e
-  os dois patches; índice em `docs/knowledge/index.md`). Todo cartão e todo anexo que o
-  implementador precisa passam a ser publicados ali antes de o prompt ser entregue; o prompt
-  nunca mais aponta para o projeto do Claude nem para `reports/` do Mac.
+  **Onde o implementador lê (ordem de Francisco, 11/12): no computador, nunca no GitHub.** Bundle
+  OKF local do projeto, `reports/knowledge/derivativos/cards/mesa-05-1/` (cartão e os dois
+  patches; índice em `reports/knowledge/index.md`). Todo cartão e todo anexo passam a ser
+  publicados ali antes de o prompt ser entregue. O bundle que o planejador tinha posto neste
+  ramo (`docs/knowledge/`) foi retirado.
   (`claude/derivativos/cards/MESA-05.1_SUPERCARD.md`; os dois patches na mesma pasta; anexos no
   Mac em `reports/fase04/MESA-05.1/planejador/`). **Núcleo de leitura de Posições e Recibo**, a
   pedido do revisor, com as sete condições dele. Ramo **novo**
