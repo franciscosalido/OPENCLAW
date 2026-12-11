@@ -16,12 +16,12 @@ _STYLE = (
     "nav{display:flex;gap:1.2rem;margin:0 0 1rem;padding:.5rem .9rem;background:#1a1d21}"
     "nav a{color:#fff;font-weight:700;text-decoration:none}"
     "section{margin:0 0 1.6rem;scroll-margin-top:.6rem}"
-    ".fora{margin:.5rem 0 0;font-size:.87rem;font-weight:600}"
-    f"#{CHAIN_ID} td button{{padding:0 .3rem;border:1px solid #8a929b;background:none;"
-    "color:inherit;font-weight:inherit}"
-    f"#{CHAIN_ID} td button:disabled{{border-color:transparent;cursor:not-allowed}}" + GAP
+    ".fora{margin:.5rem 0 0;font-size:.87rem;font-weight:600}" + GAP
 )
 DESK_STYLE = TICKET_STYLE + table_style(f"#{CHAIN_ID} ") + _STYLE
+OFFER_STYLE = (f"#{CHAIN_ID} td button{{padding:0 .3rem;border:1px solid #8a929b;background:none;"
+               f"color:inherit;font-weight:inherit}}#{CHAIN_ID} td button:disabled"
+               "{border-color:transparent;cursor:not-allowed}")
 
 
 class DeskRefusal(ValueError):
@@ -51,8 +51,10 @@ def desk_body(chain: ChainView, ticket: TicketView, before: str = "", after: str
            for leg in ticket.pernas):
         raise DeskRefusal("a boleta e a cadeia são de ativos ou vencimentos diferentes")
     marks: Marks = desk_marks(ticket)
-    shown = {side.serie: (kind, line.strike) for line in chain.linhas
-             for kind, side in (("CALL", line.call), ("PUT", line.put)) if side}
+    seen = [(side.serie, (kind, line.strike)) for line in chain.linhas
+            for kind, side in (("CALL", line.call), ("PUT", line.put)) if side]
+    if len(shown := dict(seen)) != len(seen):
+        raise DeskRefusal("série repetida na cadeia")
     wrong = [leg.serie for leg in ticket.pernas
              if shown.get(leg.serie, (leg.tipo, leg.strike)) != (leg.tipo, leg.strike)]
     if wrong:

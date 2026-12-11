@@ -14,7 +14,9 @@ if __package__ in (None, ""):
 from backend.derivatives.desk.actions import ACTIONS_STYLE, actions, drafting
 from backend.derivatives.desk.board import FROZEN, Board, shell
 from backend.derivatives.desk.chain_view import ChainViewRefusal
-from backend.derivatives.desk.page import DESK_STYLE, DeskRefusal, desk_body, desk_title
+from backend.derivatives.desk.page import (
+    DESK_STYLE, OFFER_STYLE, DeskRefusal, desk_body, desk_title,
+)
 from backend.derivatives.desk.server import LOOPBACK, serve
 from backend.derivatives.desk.turns import Turns
 from backend.derivatives.ticket.view import TicketView
@@ -42,7 +44,8 @@ def main(argv: list[str] | None = None, *, lines: Iterator[str] | None = None,
     try:
         chain, first = views(args)
         secret = secrets.token_urlsafe(32)
-        board = Board(*shell(desk_title(chain), first.aviso, DESK_STYLE + ACTIONS_STYLE, secret),
+        style = DESK_STYLE + OFFER_STYLE + ACTIONS_STYLE
+        board = Board(*shell(desk_title(chain), first.aviso, style, secret),
                       boot or secrets.token_hex(4))
         board.publish(desk_body(chain, first, FROZEN, actions(first), drafting(first)))
     except (ChainViewRefusal, DeskRefusal) as exc:
