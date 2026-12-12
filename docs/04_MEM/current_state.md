@@ -1041,6 +1041,14 @@ de decisão antes de dado real (M4).
   computador** (`reports/` fica fora do Git), conforme a regra de Francisco de 11/12. **Não
   testado:** macOS, `zsh`, Docker e `gh` de verdade. **Próximo do planejador: MESA-05.2**, sobre a
   árvore prevista `586c38b`; o PR só abre quando 04B e 05.1 tiverem árvore final. **Não começado.**
+- **MESA-05.1, Adendo 1: GO remoto do revisor em 11/12/2026**
+  (`RELATORIO_REVISOR_MESA-05.1_AD1_ed2f280.md`). Conferido por mim no GitHub: PR #228 em
+  rascunho, cabeça `ed2f280`, 4 commits sobre a `9c15aa7` (árvores `c8ff8e8`, `7ae2229`,
+  `8935673`, `f3c0c60`), publicados pelo implementador; PR #227 intocado (`eda841f`); `main` =
+  `9c15aa7`. B1 e B2 resolvidos, nenhum achado novo; junção `586c38b` reproduzida pelo revisor
+  (1.442). **Sem merge.** V-4 segue aberta com Francisco (não bloqueia). Rodada presencial, nesta
+  ordem: executa do Adendo 2; executa v2 do 04B; executa v2 do 05.1; merges um de cada vez; provas
+  humanas. **Planejador começa o protótipo do MESA-05.2** sobre a árvore prevista `586c38b`, sem PR.
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
