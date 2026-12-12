@@ -1061,6 +1061,19 @@ de decisão antes de dado real (M4).
   no OKF local `reports/knowledge/derivativos/cards/mesa-05-2/` e em
   `reports/fase04/MESA-05.2/planejador/` (SHA-256 conferido no Mac; nada no GitHub). Roteiro e
   `executa` só depois dos merges, porque fixam a cabeça final da `main`.
+- **MESA-04A, Adendo 2: GO técnico do código em 12/12/2026** (revisor:
+  `RELATORIO_REVISOR_MESA-04A_AD2_GO_TECNICO_2026-12-12.md` e `…_VALIDACAO_LOCAL_…`). Árvores
+  vermelho `aa8cb10`, verde `7b1f70c`. Roteiro `MESA-04A_AD2_valida.sh` (SHA `8b05205b…c343`):
+  Mac arm64 39/39 `VALIDA_MAC=OK`; Docker Linux aarch64 38/38 `VALIDA_LINUX=OK`; suíte 12.361 /
+  16 nos dois; 120 falhas por asserção e 0 ERROR no vermelho; 512 testes de Mesa e fronteiras;
+  mypy 200, pyright 0; 27 itens ao vivo. 108/108 mutantes só na nuvem do revisor, controle
+  INVALIDO. **Não é GO de integração.** Conferido por mim agora: `main` `9c15aa7`; ramo
+  `feat/mesa-04a-ad2-porta-de-entrada` inexistente; #227 e #228 em rascunho; Mac na `main`,
+  limpo, sem ramo do adendo; `executa` `344951b6…085b` e roteiro v2 `104d7e85…0361` com o SHA do
+  cartão. Próximo: Francisco decide os mutantes locais do `executa` e as 4 escolhas do §4 do
+  adendo (COOP, `/?…`, 403, `door.py`); depois o implementador roda a rodada oficial
+  (`MESA-04A_AD2_CARD_EXECUCAO_E_FECHO.md`), sem mudar nada. Passo manual «servidor» relatado
+  por Francisco sem o texto: só registro, não é a prova do §9.
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
