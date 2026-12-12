@@ -312,7 +312,7 @@ def ticket_body(view: TicketView) -> str:
         _item("custo.bruto_teto", "Teto bruto", brl(cost.bruto_teto)),
         "</dl></div><div><h2>Risco</h2><dl>", _risk_items(view), "</dl></div></div>",
         "<p><small>Preços por unidade na tabela e na régua; reais no Custo e no Risco. ",
-        "Tela gerada do replay. Não envia, não altera e não cancela ordem.",
+        "Tela gerada do replay. Quem envia, altera ou cancela ordem é o motor do simulador, nunca esta tela.",
         "</small></p>"))
 
 

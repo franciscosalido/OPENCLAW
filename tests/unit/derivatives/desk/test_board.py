@@ -5,6 +5,7 @@ import json
 import re
 import threading
 
+from backend.derivatives.desk import board as board_module
 from backend.derivatives.desk.board import (
     AIM, ALIVE, CSP, DEAD_S, DENIED, EXPIRED, FROZEN, NEVER, POLL_MS, QUIET, SCRIPT, STATE_FORMAT,
     STOPPED, STYLE, Board, shell,
@@ -112,7 +113,7 @@ def test_bd4_the_script_reads_the_state_and_asks_only_through_the_action_path() 
     assert ('fetch("/acao",{method:"POST",cache:"no-store",'
             'headers:{"X-Mesa-Segredo":key,"X-Mesa-Marca":mark},body:text,'
             "signal:AbortSignal.timeout(8000)})") in SCRIPT
-    assert SCRIPT.count("X-Mesa-") == 2 and SCRIPT.count("textContent=") == 5
+    assert SCRIPT.count("X-Mesa-") == 2 and SCRIPT.count("textContent=") == 7
 
 
 def test_bd5_the_mark_changes_only_when_the_body_changes() -> None:
@@ -231,15 +232,26 @@ def test_bd11_the_focus_returns_to_the_same_control_after_the_body_is_replaced()
 
 
 def test_bd12_a_click_only_sends_what_the_button_carries() -> None:
-    """Botão com alvo só escolhe o que alterar; o resto envia a linha que o botão traz."""
+    """Botão com alvo só escolhe o que alterar; o resto envia a linha que o botão traz.
+
+    Oferta da cadeia: só junta série, lado e preço à perna já escolhida, e desfaz a escolha.
+    """
+    UNPICKED = board_module.UNPICKED
     assert ('main.addEventListener("click",function(ev){'
+            'var pick=ev.target.closest("button[data-junta]");if(pick){if(busy)return;'
+            f'if(line.indexOf("montar ")!==0){{out.textContent="{UNPICKED}";return}}'
+            'if(send(line+" "+pick.getAttribute("data-junta")))'
+            f'{{line="";aim.textContent="{AIM}"}}return}}'
             'var b=ev.target.closest("button[data-acao]");if(!b)return;'
             'if(b.hasAttribute("data-alvo")){line=b.getAttribute("data-acao");'
-            'aim.textContent=b.getAttribute("data-alvo");box.value="";box.focus()}'
+            'aim.textContent=b.getAttribute("data-alvo");box.value="";'
+            'if(line.indexOf("montar ")!==0)box.focus()}'
             'else send(b.getAttribute("data-acao"))});') in SCRIPT
+    assert UNPICKED == "Escolha antes a perna: botão «Trocar … pela cadeia», na boleta."
+    assert SCRIPT.count("data-junta") == 2 and SCRIPT.count('indexOf("montar ")') == 2
     assert ('function apply(){var typed=box.value.trim();'
             'if(line&&typed&&send(line+" "+typed))box.value=""}') in SCRIPT
-    assert SCRIPT.count("addEventListener(") == 3 and SCRIPT.count("send(") == 3
+    assert SCRIPT.count("addEventListener(") == 3 and SCRIPT.count("send(") == 4
     assert (f'out.textContent=r.status===200||r.status===503?t:r.status===403?"{DENIED}":'
             '"A página recusou o pedido (código "+r.status+"). Nada foi feito."') in SCRIPT
     assert '"Sem resposta para o pedido. Confira no terminal antes de repetir."' in SCRIPT

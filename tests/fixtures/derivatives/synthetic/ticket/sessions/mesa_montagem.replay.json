@@ -1,0 +1,12 @@
+{"session_close":"2026-11-05T21:00:00Z","events":[
+{"seq":1,"ts":"2026-11-05T20:00:01Z","type":"quote","symbol":"BOVAK1475","bid":"4.53","bid_size":500,"ask":"4.68","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":2,"ts":"2026-11-05T20:00:02Z","type":"quote","symbol":"BOVAK1525","bid":"1.85","bid_size":500,"ask":"1.90","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":3,"ts":"2026-11-05T20:00:03Z","type":"quote","symbol":"BOVAK1540","bid":"1.33","bid_size":500,"ask":"1.37","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":4,"ts":"2026-11-05T20:00:04Z","type":"quote","symbol":"BOVAW1450","bid":"0.67","bid_size":500,"ask":"0.71","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":5,"ts":"2026-11-05T20:00:05Z","type":"quote","symbol":"BOVAW1475","bid":"1.27","bid_size":500,"ask":"1.32","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":6,"ts":"2026-11-05T20:00:06Z","type":"quote","symbol":"BOVAW1500","bid":"2.20","bid_size":500,"ask":"2.26","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":7,"ts":"2026-11-05T20:00:07Z","type":"quote","symbol":"BOVAK1500","bid":"3.02","bid_size":500,"ask":"3.09","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":8,"ts":"2026-11-05T20:00:08Z","type":"quote","symbol":"BOVAK1550","bid":"1.05","bid_size":500,"ask":"1.08","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":9,"ts":"2026-11-05T20:00:11Z","type":"quote","symbol":"BOVAK1500","bid":"3.02","bid_size":500,"ask":"3.09","ask_size":500,"phase":"CONTINUOUS"},
+{"seq":10,"ts":"2026-11-05T20:00:12Z","type":"quote","symbol":"BOVAK1550","bid":"1.05","bid_size":500,"ask":"1.08","ask_size":500,"phase":"CONTINUOUS"}
+]}

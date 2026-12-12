@@ -19,6 +19,10 @@ FILES_SHA = {
     "mesa_trava.roteiro.json": "c5383960e290b4445a3ad88d69a7b5741e18141a74605854d361068102f65492",
     "mesa_antiga.replay.json": "63ebd0329c02cedff25f20a688c105de05c536f6bae1f20e4d9e3eca03e71c11",
     "mesa_antiga.roteiro.json": "94ff26dbce8e672d9d22f82eae0a85b73ab3898598d0627a56c773f178bbdbb5",
+    "mesa_montagem.replay.json":
+        "a128d4bf604ae43bcbb9eba6ea452eebf78e2a2efc729a549bae9d6242cb7a5c",
+    "mesa_montagem.roteiro.json":
+        "4385e95da0d5852e93e19bddaac896849ce2ab50b018ff5542ba950f9fdbe74c",
 }
 OLD = "mesa_antiga"
 DIGEST = "fd1fa10e0dd41478b2a52e17d237a06c4e41f59042e6ae0ff9afd3aadee62d84"
@@ -166,3 +170,55 @@ def test_ms8_one_leg_grows_old_warns_without_blocking_and_is_renewed() -> None:
         ("OK", (2.0, ()), (1.0, ())), ("OK", (0.0, ()), (8.0, ())),
         ("CAUTION", (0.0, ()), (18.0, old)), ("OK", (10.0, ()), (0.0, ())),
         ("OK", (0.0, ()), (1.0, ()))]
+
+
+MOUNT = "mesa_montagem"
+LONGS = {"BOVAK1475", "BOVAK1500", "BOVAW1500"}
+NO_QUOTE = "BOVAK1545"
+
+
+def test_ms9_the_assembly_session_tells_the_story_of_the_chain() -> None:
+    """Sessão de montagem (MESA-04B): cada cotação e cada série são as da cadeia publicada."""
+    chain = {row["symbol"]: row for row in DATA["rows"]}
+    events = loaded("replay", MOUNT)["events"]
+    script = loaded("roteiro", MOUNT)
+    (position,) = script["positions"]
+    held = [h["symbol"] for h in position["holdings"]]
+    assert held == sorted(held) and len(held) == len(set(held)) == 9
+    assert [e["seq"] for e in events] == list(range(1, 11))
+    assert [e["ts"][-9:-1] for e in events] == [f"20:00:{n:02d}" for n in (*range(1, 9), 11, 12)]
+    assert [e["symbol"] for e in events[6:]] == [BUY, SELL, BUY, SELL]
+    assert {e["symbol"] for e in events} == set(held) - {NO_QUOTE}
+    for event in events:
+        row = chain[event["symbol"]]
+        assert event["type"] == "quote" and event["phase"] == "CONTINUOUS"
+        assert (D(event["bid"]), D(event["ask"])) == (D(row["bid"]), D(row["ask"])), event
+    for holding in position["holdings"]:
+        row = chain[holding["symbol"]]
+        assert (D(holding["strike"]), holding["kind"], holding["style"]) == (
+            D(row["strike"]), row["kind"], row["exercise_style"])
+        assert (holding["underlying"], holding["expiry"]) == (DATA["underlying"], DATA["expiry"])
+        assert (holding["balance"], holding["multiplier"]) == (0, 1)
+    pairs = [tuple(pair) for pair in position["pairs"]]
+    longs, shorts = {long for long, _ in pairs}, {short for _, short in pairs}
+    assert longs == LONGS and not longs & shorts and longs | shorts == set(held)
+    assert len(pairs) == len(set(pairs)) == 10
+    for long, short in pairs:
+        assert chain[long]["kind"] == chain[short]["kind"]
+        assert D(chain[long]["strike"]) != D(chain[short]["strike"])
+    shown = {side.serie for row in chain_view(DATA, around=10).linhas
+             for side in (row.call, row.put) if side}
+    assert set(held) <= shown
+    opening, confirming = script["steps"]
+    assert (opening["after_seq"], opening["do"], confirming["do"]) == (8, "open", "confirm")
+    assert D(opening["draft"]["gross_cap"]) == D("600.00")
+
+
+def test_ms10_the_assembly_ticket_opens_as_the_call_spread_with_room_under_the_cap() -> None:
+    """Abertura: a mesma trava da `mesa_trava`, com teto bruto de 600,00 para haver o que montar."""
+    view = ticket_view(official(MOUNT, 1), "T1", at("20:00:10"))
+    assert [(leg.serie, leg.lado, leg.quantidade, leg.preco_limite) for leg in view.pernas] == [
+        (BUY, "BUY", 100, D("3.09")), (SELL, "SELL", 100, D("1.05"))]
+    assert (view.custo.liquido_assinado, view.custo.bruto_teto) == (D("204.00"), D("600.00"))
+    assert view.avanco.situacao == "PODE_CONFIRMAR" and view.versao == 1
+    assert view.risco.exposicao_montagem == D("309.00")

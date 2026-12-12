@@ -1,0 +1,19 @@
+{"decision_ttl_s":60,
+"positions":[{"account":"sim","holdings":[
+    {"symbol":"BOVAK1475","strike":"147.50","underlying":"BOVA11","kind":"CALL","expiry":"2026-11-19","multiplier":1,"balance":0,"style":"EUROPEAN"},
+    {"symbol":"BOVAK1500","strike":"150.00","underlying":"BOVA11","kind":"CALL","expiry":"2026-11-19","multiplier":1,"balance":0,"style":"EUROPEAN"},
+    {"symbol":"BOVAK1525","strike":"152.50","underlying":"BOVA11","kind":"CALL","expiry":"2026-11-19","multiplier":1,"balance":0,"style":"EUROPEAN"},
+    {"symbol":"BOVAK1540","strike":"154.00","underlying":"BOVA11","kind":"CALL","expiry":"2026-11-19","multiplier":1,"balance":0,"style":"EUROPEAN"},
+    {"symbol":"BOVAK1545","strike":"154.50","underlying":"BOVA11","kind":"CALL","expiry":"2026-11-19","multiplier":1,"balance":0,"style":"EUROPEAN"},
+    {"symbol":"BOVAK1550","strike":"155.00","underlying":"BOVA11","kind":"CALL","expiry":"2026-11-19","multiplier":1,"balance":0,"style":"EUROPEAN"},
+    {"symbol":"BOVAW1450","strike":"145.00","underlying":"BOVA11","kind":"PUT","expiry":"2026-11-19","multiplier":1,"balance":0,"style":"EUROPEAN"},
+    {"symbol":"BOVAW1475","strike":"147.50","underlying":"BOVA11","kind":"PUT","expiry":"2026-11-19","multiplier":1,"balance":0,"style":"EUROPEAN"},
+    {"symbol":"BOVAW1500","strike":"150.00","underlying":"BOVA11","kind":"PUT","expiry":"2026-11-19","multiplier":1,"balance":0,"style":"EUROPEAN"}],
+  "pairs":[["BOVAK1475","BOVAK1525"],["BOVAK1475","BOVAK1540"],["BOVAK1475","BOVAK1545"],["BOVAK1475","BOVAK1550"],["BOVAK1500","BOVAK1525"],["BOVAK1500","BOVAK1540"],["BOVAK1500","BOVAK1545"],["BOVAK1500","BOVAK1550"],["BOVAW1500","BOVAW1450"],["BOVAW1500","BOVAW1475"]]}],
+"steps":[
+  {"after_seq":8,"at":"2026-11-05T20:00:09Z","do":"open","ticket":"T1","account":"sim","draft":{
+    "legs":[{"symbol":"BOVAK1500","side":"BUY","quantity":100,"limit_price":"3.09","lot_size":100},
+            {"symbol":"BOVAK1550","side":"SELL","quantity":100,"limit_price":"1.05","lot_size":100}],
+    "net_limit":"204.00","gross_cap":"600.00","send_deadline":"2026-11-05T20:30:00Z",
+    "order_validity":"2026-11-05T21:00:00Z","quote_snapshot_id":"mesa-montagem-8"}},
+  {"after_seq":8,"at":"2026-11-05T20:00:10Z","do":"confirm","ticket":"T1"}]}
