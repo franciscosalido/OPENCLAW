@@ -31,7 +31,9 @@ PAGE_SCRIPT_MAY = SCRIPT_MAY | {
     PREFIX + "ticket.session", PREFIX + "ticket.view"}
 SERVER_SCRIPT = ROOT / "scripts/derivatives_desk_server.py"
 BOARD_MAY = {"base64", "hashlib", "html", "json", "threading"}
-SERVER_MAY = {"collections", "hmac", "http", "re", "typing", "loguru", PREFIX + "desk.board"}
+SERVER_MAY = {"collections", "hmac", "http", "re", "typing", "loguru", PREFIX + "desk.board",
+              PREFIX + "desk.door"}
+DOOR_ONLY = {"backend.derivatives", PREFIX + "desk", PREFIX + "desk.door"}
 SERVER_SCRIPT_MAY = {
     "argparse", "collections", "pathlib", "secrets", "sys", "threading", "loguru", "scripts",
     PREFIX + "desk.actions", PREFIX + "desk.board", PREFIX + "desk.chain_view",
@@ -40,7 +42,7 @@ ACTIONS_MAY = {"html", PREFIX + "format_pt", PREFIX + "ticket.screen", PREFIX + 
 TURNS_MAY = {"collections", "queue", "threading"}
 TICKET_READERS = ("actions.py", "page.py")  # só estes leem a boleta, e só a visão e a tela
 SERVING = {"backend.derivatives", PREFIX + "desk", PREFIX + "desk.board",
-           PREFIX + "desk.server"}
+           PREFIX + "desk.door", PREFIX + "desk.server"}
 
 
 def _modules(path: Path) -> set[str]:
@@ -56,8 +58,8 @@ def _modules(path: Path) -> set[str]:
 def test_desk_package_is_exactly_the_chain_view_and_screen() -> None:
     """Módulo novo na Mesa precisa de regra própria aqui antes de entrar."""
     assert sorted(p.name for p in DESK.glob("*.py")) == [
-        "__init__.py", "actions.py", "board.py", "chain_screen.py", "chain_view.py", "page.py",
-        "server.py", "turns.py"]
+        "__init__.py", "actions.py", "board.py", "chain_screen.py", "chain_view.py", "door.py",
+        "page.py", "server.py", "turns.py"]
     assert _modules(DESK / "__init__.py") == set()
 
 
@@ -66,7 +68,7 @@ def test_desk_package_is_exactly_the_chain_view_and_screen() -> None:
     (SCRIPT, SCRIPT_MAY), (DESK / "page.py", PAGE_MAY), (PAGE_SCRIPT, PAGE_SCRIPT_MAY),
     (DESK / "board.py", BOARD_MAY), (DESK / "server.py", SERVER_MAY),
     (SERVER_SCRIPT, SERVER_SCRIPT_MAY), (DESK / "actions.py", ACTIONS_MAY),
-    (DESK / "turns.py", TURNS_MAY),
+    (DESK / "turns.py", TURNS_MAY), (DESK / "door.py", set()),
 ])
 def test_desk_imports_are_an_explicit_allowlist(path: Path, allowed: set[str]) -> None:
     """Cada arquivo da Mesa só importa o que a lista dele permite."""
@@ -213,7 +215,23 @@ def _calls(path: Path, name: str) -> list[ast.Call]:
 def test_serving_loads_nothing_of_the_ticket_the_chain_or_the_page() -> None:
     """O quadro e o servidor só conhecem texto pronto: não carregam boleta, cadeia nem página."""
     assert _loaded(PREFIX + "desk.server") == SERVING
-    assert _loaded(PREFIX + "desk.board") == SERVING - {PREFIX + "desk.server"}
+    assert _loaded(PREFIX + "desk.board") == SERVING - {PREFIX + "desk.server",
+                                                        PREFIX + "desk.door"}
+
+
+def test_the_door_is_a_leaf_and_the_server_hands_it_out_without_reading_the_board() -> None:
+    """A porta não carrega nada; o servidor a usa num ponto só, e lê o quadro nos dois de sempre."""
+    assert _modules(DESK / "door.py") == set() and _loaded(PREFIX + "desk.door") == DOOR_ONLY
+    source = (DESK / "server.py").read_text(encoding="utf-8")
+    assert source.count("DOOR") == 2 and source.count("import DOOR\n") == 1
+    assert source.count("board.document()") == 1 and source.count("board.state()") == 1
+    assert source.count("return Reply(403, HTML, door)") == 2
+    assert source.count('return Reply(403, HTML, b"")') == 1
+    assert source.index('return Reply(403, HTML, b"")') < source.index("door = DOOR")
+    for path in DESK.glob("*.py"):
+        if path.name not in ("door.py", "server.py"):
+            assert "desk.door" not in path.read_text(encoding="utf-8"), path.name
+    assert "desk.door" not in SERVER_SCRIPT.read_text(encoding="utf-8")
 
 
 def test_only_the_server_module_listens_and_only_on_loopback() -> None:
@@ -235,7 +253,7 @@ def test_only_the_server_module_listens_and_only_on_loopback() -> None:
 
 def test_the_server_reads_the_board_and_only_the_script_publishes() -> None:
     """Quem serve nunca publica; quem publica é o script, a partir do que o terminal mostrou."""
-    assert [len(_calls(path, "publish")) for path in sorted(DESK.glob("*.py"))] == [0] * 8
+    assert [len(_calls(path, "publish")) for path in sorted(DESK.glob("*.py"))] == [0] * 9
     assert len(_calls(SERVER_SCRIPT, "publish")) == 2
     source = (DESK / "server.py").read_text(encoding="utf-8")
     assert 'if name.startswith("do_"):\n            return self._reply' in source \
