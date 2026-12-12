@@ -1092,6 +1092,15 @@ de decisão antes de dado real (M4).
   propósito, em `STOP-B` («a main do GitHub mudou a Mesa ou a boleta depois de 9c15aa7»). A
   integração do 04B segue o §9 do cartão: junção da `main` no ramo (sem rebase, sem push
   forçado), portões na árvore juntada `fec0d29`, em roteiro novo do planejador.
+- **MESA-04B, roteiro de junção PRONTO e TRAVADO (12/12/2026)** até o resultado da prova da
+  porta: `reports/fase04/MESA-04B/planejador/juncao/MESA-04B_JUNCAO_CARD.md` (executa
+  `5d98cb31…1b60`, roteiro `037ff269…4ca7`). Um commit de junção (pais `eda841f` e `8b5f6b4`),
+  árvore `fec0d29` conferida antes do commit, push só para a frente; portões na árvore juntada:
+  1.397; mypy 200; pyright 0; ao vivo 27; suíte 12.411/16; mutantes do 04B 65/65 e do Adendo 2
+  108/108. **Achado do planejador:** o N16 do Adendo 2 não casa na junção (o 04B pôs `montar` em
+  `VERBS`); arquivo da junção com só o texto do N16 ajustado (o S2 do 04B já cobre o mesmo
+  defeito). Rodada inteira de verdade do passo mac: 56/56, `ACEITE_MAC=OK`. Ensaio: 16 casos, 23
+  rodadas, 0 erros, mais as guardas de árvore e de conflito (param em STOP-C sem commit).
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
