@@ -1101,6 +1101,19 @@ de decisão antes de dado real (M4).
   `VERBS`); arquivo da junção com só o texto do N16 ajustado (o S2 do 04B já cobre o mesmo
   defeito). Rodada inteira de verdade do passo mac: 56/56, `ACEITE_MAC=OK`. Ensaio: 16 casos, 23
   rodadas, 0 erros, mais as guardas de árvore e de conflito (param em STOP-C sem commit).
+- **MESA-04B INTEGRADO em 12/12/2026: PR #227 (squash) → `main` = `9641f1f`**, árvore `fec0d29` =
+  a da cabeça `54e6646` (pais `eda841f`, `8b5f6b4`; TREE_IGUAL=OK). GO do revisor sem bloqueantes
+  (`RELATORIO_REVISOR_MESA-04B_MERGE_9641f1f.md`; N16 ajustado conferido: 3 FAILED, 0 ERROR; I1:
+  o squash herdou o título antigo do PR). Conferido por mim no GitHub: `main` `9641f1f` (árvore
+  `fec0d29`); #228 em `ed2f280` (rascunho). **Prova de uso do 04B (e da porta): resultado ainda
+  não recebido pelo planejador.**
+- **MESA-05.1, cartão de junção PRONTO e TRAVADO (12/12/2026)** até o resultado da prova de uso
+  do 04B: `reports/fase04/MESA-05.1/planejador/juncao/MESA-05.1_JUNCAO_CARD.md` (executa
+  `ba6988d2…e509`, roteiro `c1b81dc2…1565`; mesmo molde da junção do 04B). `main` + #228 =
+  `586c38b`, sem arquivo em comum. Portões na árvore juntada: 1.442; mypy 202; pyright 0; ao vivo
+  27; suíte 12.456/16; mutantes do 05.1 66/66. Rodada inteira de verdade do passo mac: 51/51,
+  `ACEITE_MAC=OK`. Ensaio: 16 casos, 23 rodadas, 0 erros, mais as guardas de árvore e conflito.
+  Para o revisor: título do squash do #228 (sugestão no §6 do cartão; `commit_title` no merge).
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
