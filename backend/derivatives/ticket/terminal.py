@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from backend.derivatives.ticket.engine import EngineRefusal
 from backend.derivatives.ticket.gate import DecisionRefusal, HumanDecision
 from backend.derivatives.ticket.guards import DeadlineRefusal
-from backend.derivatives.ticket.models import EditableField, FieldRef, Preview
+from backend.derivatives.ticket.models import EditableField, FieldRef, Preview, Side
 from backend.derivatives.ticket.replay import ReplayEvent
 from backend.derivatives.ticket.screen import (
     clock, execution_lines, guard_text, status_text, verification_text,
@@ -22,10 +22,11 @@ from backend.derivatives.ticket.view import TicketView, ticket_view
 
 SHORT = 12
 HELP = ("Comandos: confirmar <versão> <resumo> | alterar <série> preco <valor> | "
-        "alterar <série> quantidade <n> | alterar limite <valor> | cancelar <ordem> | "
-        "avancar | sair")
+        "alterar <série> quantidade <n> | alterar limite <valor> | "
+        "montar <perna> <série> <compra|venda> <preço> | cancelar <ordem> | avancar | sair")
 _REFUSALS = (EngineRefusal, DecisionRefusal, SequenceRefusal, DeadlineRefusal)
 _LEG_FIELDS = {"preco": EditableField.LIMIT_PRICE, "quantidade": EditableField.QUANTITY}
+_SIDES = {"compra": Side.BUY, "venda": Side.SELL}
 _WHOLE = re.compile(r"[0-9]{1,9}")
 _MONEY = re.compile(r"-?[0-9]+(?:[.,][0-9]+)?")
 
@@ -131,6 +132,24 @@ class Terminal:
             return
         self._say("Alteração aceita: versão nova; a confirmação anterior não vale.")
 
+    def _assemble(self, leg: str, series: str, side: str, price: str) -> None:
+        """Troca série, lado e preço-limite de uma perna numa versão só; o motor valida."""
+        symbols = [item.symbol.casefold() for item in self._versions()[-1].legs]
+        if leg not in symbols or side not in _SIDES or not _MONEY.fullmatch(price):
+            self._say("Montagem recusada: perna, lado ou preço inválido.")
+            return
+        index = symbols.index(leg)
+        changes: dict[FieldRef, object] = {
+            FieldRef(EditableField.SYMBOL, index): series,
+            FieldRef(EditableField.SIDE, index): _SIDES[side],
+            FieldRef(EditableField.LIMIT_PRICE, index): Decimal(price.replace(",", "."))}
+        try:
+            self._session.engine(self._ticket).edit_many(changes, self._now)
+        except (ValidationError, *_REFUSALS) as exc:
+            self._say(f"Montagem recusada: {_reason(exc)}.")
+            return
+        self._say("Montagem aceita: versão nova; a confirmação anterior não vale.")
+
     def _cancel(self, name: str) -> None:
         engine = self._session.engine(self._ticket)
         known = {order.casefold(): order for order in engine.orders}
@@ -171,6 +190,8 @@ class Terminal:
                 self._confirm(words[1], words[2])
             elif words[0] == "alterar":
                 self._edit(words[1:])
+            elif words[0] == "montar" and len(words) == 5:
+                self._assemble(*words[1:])
             elif words[0] == "cancelar" and len(words) == 2:
                 self._cancel(words[1])
             elif words == ["avancar"]:

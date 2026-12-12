@@ -13,7 +13,7 @@ from backend.derivatives.ticket.guards import (
     BookSnapshot, BookView, DeadlineRefusal, GuardResult, assess, check_deadlines,
 )
 from backend.derivatives.ticket.models import (
-    FieldRef, Leg, MarketSuggestion, Preview, Side, TicketDraft, apply_human_edit,
+    FieldRef, Leg, MarketSuggestion, Preview, Side, TicketDraft, apply_human_edits,
     apply_market_refresh,
 )
 from backend.derivatives.ticket.receipt import Receipt
@@ -241,8 +241,12 @@ class TicketEngine:
 
     def edit(self, field: FieldRef, value: object, now: datetime) -> None:
         """Cria uma versão pelo fluxo de edição humana."""
+        self.edit_many({field: value}, now)
+
+    def edit_many(self, changes: Mapping[FieldRef, object], now: datetime) -> None:
+        """Cria uma só versão para um conjunto de edições humanas, validado inteiro."""
         draft = self._require(T.DRAFT, T.TRIGGERED).draft
-        self._propose(apply_human_edit(draft, field, value), now)
+        self._propose(apply_human_edits(draft, changes), now)
 
     def refresh(self, suggestion: MarketSuggestion, now: datetime) -> None:
         """Registra somente atualização que efetivamente alterou a versão."""

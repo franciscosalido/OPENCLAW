@@ -14,9 +14,12 @@ from loguru import logger
 
 import scripts.derivatives_desk_server as script
 import scripts.derivatives_ticket_terminal as opener
+from backend.derivatives.desk import actions as desk_actions
+from backend.derivatives.desk import page as desk_page
 from backend.derivatives.desk.actions import ACTIONS_STYLE, actions
 from backend.derivatives.desk.board import FROZEN, Board, shell
 from backend.derivatives.desk.chain_view import ChainView
+from backend.derivatives.desk.door import DOOR
 from backend.derivatives.desk.page import DESK_STYLE, desk_body, desk_title
 from backend.derivatives.desk.server import Ask
 from backend.derivatives.desk.server import serve as real_serve
@@ -40,7 +43,7 @@ KEYS, PAGE = "teclado", "página"
 
 def live(view: TicketView) -> str:
     """Miolo da Mesa viva: o da página estática com o aviso de congelada e as ações na boleta."""
-    return desk_body(chain(), view, FROZEN, actions(view))
+    return desk_body(chain(), view, FROZEN, actions(view), desk_actions.drafting(view))
 
 
 def point(name: str = "mesa_antiga", ticket_name: str = "T1", day: str = "2026-11-05",
@@ -117,7 +120,8 @@ def test_ds1_the_page_follows_the_terminal_event_by_event(
                     for n, view in enumerate(views, 1)]
     (secret,) = re.findall(r'<meta name="mesa-segredo" content="([^"]*)">',
                            pages[0].decode("utf-8"))
-    head, tail = shell(desk_title(chain()), views[0].aviso, DESK_STYLE + ACTIONS_STYLE, secret)
+    style = DESK_STYLE + desk_page.OFFER_STYLE + ACTIONS_STYLE
+    head, tail = shell(desk_title(chain()), views[0].aviso, style, secret)
     assert pages == [(head + live(views[0]) + tail).encode("utf-8")]
     assert tela.read_text(encoding="utf-8") == render_ticket(views[-1])
     assert "Fita no evento 5." in said and said[1].startswith("T1 · Proposta · versão 1 · ")
@@ -198,12 +202,13 @@ def test_ds5_the_server_closes_when_the_terminal_ends_for_any_reason(
     assert tela.read_text(encoding="utf-8") == "minha"
     calls = 0
 
-    def broken(chain_now: ChainView, view: TicketView, before: str, after: str) -> str:
+    def broken(chain_now: ChainView, view: TicketView, before: str, after: str,
+               pick: bool) -> str:
         nonlocal calls
         calls += 1
         if calls == 3:
             raise RuntimeError("defeito")
-        return desk_body(chain_now, view, before, after)
+        return desk_body(chain_now, view, before, after, pick)
 
     def typed(server: ThreadingHTTPServer) -> Iterator[str]:
         yield "avancar"
@@ -533,7 +538,7 @@ def test_ds13_the_page_cannot_end_the_terminal_or_use_a_verb_outside_the_list(
     after: list[tuple[int, list[str]]] = []
 
     def typed(server: ThreadingHTTPServer) -> Iterator[str]:
-        for line in ("sair", "SAIR", "sair agora", "montar 1 BOVAK1500 compra 3,09", "ajuda", ""):
+        for line in ("sair", "SAIR", "sair agora", "pausar T1", "ajuda", ""):
             got.append(page(server, line)[0])
         after.append(page(server, "avancar"))
         yield "avancar"
@@ -602,6 +607,35 @@ def test_ds18_a_page_kept_open_across_a_restart_is_refused_and_can_tell_by_the_m
     assert [status for status, _ in got] == [403, 403, 200] and got[:2] == [(403, [])] * 2
     assert got[2][1][0] == "Fita no evento 3."
     assert [text for text in said if text.startswith(ECHO)] == [ECHO + "avancar"]
+
+
+def test_ds19_who_arrives_from_outside_gets_the_door_and_only_the_own_origin_gets_the_desk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Script de verdade: de fora, a porta, sem nada da partida; da própria origem, o documento."""
+    got: list[tuple[int, bytes]] = []
+    leaks: list[str] = []
+    same: list[bool] = []
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        secret, now = key(server), state(server)
+        for headers in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"},
+                        {"Origin": "http://evil.example"}):
+            got.append(fetch(server, "GET", "/", headers)[::2])
+            got.append(fetch(server, "GET", "/estado", headers)[::2])
+        door = DOOR.decode("utf-8")
+        leaks.extend(text for text in (
+            secret, str(now["marca"]).rsplit(".", 1)[0], "BOVA", "SIMULADO", "T1", "Boleta",
+            str(server.server_port)) if text in door)
+        same.append(state(server) == now)
+        clicked = fetch(server, "GET", "/", {"Sec-Fetch-Site": "same-origin"})
+        got.append((clicked[0], b"" if secret.encode("utf-8") in clicked[2] else clicked[2]))
+        yield "sair"
+
+    code, said, _, _ = run(monkeypatch, tmp_path / "tela.html", typed, boot=None)
+    assert code == 0 and got == [(403, DOOR), (403, b"")] * 3 + [(200, b"")]
+    assert leaks == [] and same == [True]
+    assert not any(text.startswith(ECHO) for text in said)
 
 
 def test_ds15_every_warning_and_limit_is_kept_on_the_way_to_the_confirmation(

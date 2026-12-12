@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from loguru import logger
 
 from backend.derivatives.desk.board import CSP, Board, shell
+from backend.derivatives.desk.door import DOOR
 from backend.derivatives.desk import server as module
 from backend.derivatives.desk.server import (
     ACTION, BUSY, FIXED_HEADERS, HTML, JSON, LOOPBACK, MAX_BODY, TEXT, VERBS, Reply, answer,
@@ -180,7 +182,8 @@ def test_sv7_the_server_listens_on_loopback_and_sends_closed_headers(
         "content-length": str(len(body)), "cache-control": "no-store",
         "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
         "cross-origin-resource-policy": "same-origin",
-        "content-security-policy": CSP + "; frame-ancestors 'none'"}
+        "content-security-policy": CSP + "; frame-ancestors 'none'",
+        "cross-origin-opener-policy": "same-origin"}
     status, headers, body = fetch(server, "GET", "/estado")
     assert (status, headers["content-type"], body) == (200, JSON, desk.state())
     assert not any(name.startswith("access-control") for name in headers)
@@ -220,7 +223,7 @@ def exchange(server: ThreadingHTTPServer, raw: bytes) -> tuple[str, dict[str, st
 def closed(headers: dict[str, str]) -> bool:
     """A resposta traz todas as proteções fixas do servidor, com os valores exatos."""
     return (headers.get("content-security-policy") == CSP + "; frame-ancestors 'none'"
-            and len(FIXED_HEADERS) == 5
+            and len(FIXED_HEADERS) == 6
             and all(headers.get(name.lower()) == value for name, value in FIXED_HEADERS))
 
 
@@ -327,7 +330,7 @@ def test_sv13_a_request_with_everything_right_reaches_who_decides_once(
     assert (desk.document(), desk.state()) == before and "allow" not in headers
     assert not any(name.startswith("access-control") for name in headers)
     assert TEXT == "text/plain; charset=utf-8" and ACTION == "/acao" and MAX_BODY == 512
-    assert VERBS == ("alterar", "confirmar", "cancelar", "avancar")
+    assert VERBS == ("alterar", "confirmar", "cancelar", "avancar", "montar")
     ANSWERS.append([])
     local = f"localhost:{server.server_port}"
     assert post(server, "avancar", headers={"Host": local, "Origin": f"http://{local}"},
@@ -405,7 +408,7 @@ def test_sv14_a_request_that_fails_the_barrier_never_reaches_who_decides(
     b"", b"sair", b"SAIR", b"Avancar", b"AVANCAR", b" avancar", b"avancar\n", b"avancar\r\n",
     b"avancar\navancar", b"avancar\rsair", b"avancar\tsair", b"avancar\x00", b"avancar\x0b",
     b"avancar\x85", "avancar sair".encode(), "avancar ".encode(),
-    "avançar".encode(), b"avancar\xff", b"\xef\xbb\xbfavancar", b"montar 1 X compra 1",
+    "avançar".encode(), b"avancar\xff", b"\xef\xbb\xbfavancar", b"montagem X Y compra 1",
     b"pausar", b"confirmar1 x", b"alterar\x7f", b"ajuda", b"avancar;sair",
     b"avancar \n", b"alterar limite 1\nsair", b"alterar limite 1\r\nsair", b"alterar limite\t1",
     b"alterar limite 1\x00", "alterar limite\u00a01".encode(), "alterar limite 1\u2028".encode(),
@@ -413,7 +416,7 @@ def test_sv14_a_request_that_fails_the_barrier_never_reaches_who_decides(
 ], ids=["vazio", "sair", "sair_maiusculo", "verbo_com_maiuscula", "verbo_maiusculo",
         "espaco_antes", "quebra_no_fim", "quebra_dupla_no_fim", "duas_linhas", "retorno_de_carro",
         "tabulacao", "nulo", "tab_vertical", "nel", "separador_de_linha", "espaco_duro",
-        "verbo_com_cedilha", "utf8_invalido", "bom", "montar_e_do_04b", "verbo_de_fora",
+        "verbo_com_cedilha", "utf8_invalido", "bom", "prefixo_de_verbo", "verbo_de_fora",
         "verbo_colado", "del", "ajuda", "ponto_e_virgula", "quebra_depois_do_espaco",
         "segunda_linha_depois_do_valor", "segunda_linha_com_retorno", "tabulacao_no_meio",
         "nulo_no_fim", "espaco_duro_no_meio", "separador_no_fim", "escape_de_terminal",
@@ -524,3 +527,105 @@ def test_sv21_an_empty_secret_never_opens_and_the_comparison_is_the_library_one(
     source = Path(module.__file__).read_text(encoding="utf-8")
     assert source.count("hmac.compare_digest(") == 1 and "== secret" not in source
     assert "secret ==" not in source and "in secret" not in source
+
+
+OUTSIDE: list[dict[str, list[str]]] = [
+    {"sites": ["cross-site"]}, {"sites": ["same-site"]}, {"sites": [""]},
+    {"sites": ["same-origin", "cross-site"]}, {"sites": ["none", "none"]},
+    {"origins": ["http://evil.example"]}, {"origins": ["null"]},
+    {"origins": [f"http://localhost:{PORT}"]},
+    {"origins": [f"http://{HOST}"], "sites": ["cross-site"]},
+    {"origins": ["http://evil.example"], "sites": ["same-origin"]},
+]
+OUTSIDE_IDS = ["outro_site", "outra_porta", "site_vazio", "site_duplo", "none_duplo",
+               "origem_de_fora", "origem_nula", "origem_de_outro_nome",
+               "origem_certa_site_de_fora", "origem_de_fora_site_certo"]
+
+
+def knock(desk: Board, kind: dict[str, list[str]], method: str = "GET", path: str = "/",
+          hosts: list[str] | None = None) -> Reply:
+    """Resposta decidida para um pedido com a origem e o site dados."""
+    return ask(desk, method, path, hosts, kind.get("origins"), kind.get("sites"))
+
+
+@pytest.mark.parametrize("outside", OUTSIDE, ids=OUTSIDE_IDS)
+def test_sv22_the_document_asked_from_outside_gets_the_door_and_nothing_else_does(
+    outside: dict[str, list[str]],
+) -> None:
+    """De fora: `GET /`, com ou sem consulta, é 403 com a porta; todo o resto é 403 vazio."""
+    desk = board()
+    before = (desk.document(), desk.state())
+    for path in ("/", "/?", "/?utm_source=chatgpt.com", "/?a=/estado", "/??"):
+        assert knock(desk, outside, path=path) == Reply(403, HTML, DOOR), path
+    for path in ("/estado", "/estado?x=1", "/acao", "/outra", "", "?", "//", "//?x=1", "/.",
+                 "/index.html", "/%3F", "/x?/", "/ ", " /", "/#a"):
+        assert knock(desk, outside, path=path) == Reply(403, HTML, b""), path
+    for method in ("POST", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "get", ""):
+        assert knock(desk, outside, method) == Reply(403, HTML, b""), method
+    for hosts in ([], ["evil.example"], [f"evil.example:{PORT}"], [HOST, HOST]):
+        assert knock(desk, outside, hosts=hosts) == Reply(403, HTML, b""), hosts
+    assert (desk.document(), desk.state()) == before
+
+
+def test_sv23_from_inside_the_door_never_appears() -> None:
+    """Pedido direto ou da própria página recebe o documento; consulta de dentro segue 404."""
+    desk = board()
+    inside: list[dict[str, list[str]]] = [
+        {}, {"sites": ["none"]}, {"sites": ["same-origin"]}, {"origins": [f"http://{HOST}"]},
+        {"origins": [f"http://{HOST}"], "sites": ["same-origin"]}]
+    for kind in inside:
+        assert knock(desk, kind) == Reply(200, HTML, desk.document())
+        assert knock(desk, kind, path="/estado") == Reply(200, JSON, desk.state())
+        assert knock(desk, kind, path="/?utm_source=chatgpt.com") == Reply(404, HTML, b"")
+    assert DOOR not in desk.document() and desk.document() != DOOR and len(DOOR) > 900
+
+
+def test_sv24_the_door_carries_nothing_of_the_board_and_echoes_nothing_of_the_request() -> None:
+    """A mesma porta, byte a byte, para qualquer quadro, porta, nome e pedido; nada vaza."""
+    desk = Board(*shell("Titulo-Xy", "AVISO-Qz", "estilo-Hc{}", "segredo-Wk"), "partida-Jm")
+    desk.publish("<section>miolo-Vb</section>")
+    before = (desk.document(), desk.state())
+    replies = [
+        answer(desk, 9911, "GET", "/?eco-Tn=<b>", ["localhost:9911"],
+               ["http://evil.example/eco-Rp"], ["eco-Lf"]),
+        answer(desk, PORT, "GET", "/", [HOST], [], ["cross-site"]),
+        answer(board(), 1, "GET", "/", ["127.0.0.1:1"], ["null"], []),
+    ]
+    assert all(reply == Reply(403, HTML, DOOR) and reply.body is DOOR for reply in replies)
+    for text in ("Titulo-Xy", "AVISO-Qz", "estilo-Hc", "segredo-Wk", "partida-Jm", "miolo-Vb",
+                 "eco-", "9911", str(PORT), "localhost", "127.0.0.1", "evil", KEY, "SIMULADO"):
+        assert text.encode("utf-8") not in DOOR, text
+    assert (desk.document(), desk.state()) == before
+
+
+def test_sv25_a_real_request_from_outside_gets_the_door_closed_and_the_refusal_is_logged(
+    running: tuple[Board, ThreadingHTTPServer],
+) -> None:
+    """Pelo atendente: porta com as proteções e o tamanho certo; o resto, vazio; tudo registrado."""
+    desk, server = running
+    before = desk.state()
+    logged: list[str] = []
+    sink = logger.add(lambda message: logged.append(message.record["message"]), level="WARNING",
+                      filter=module.__name__)
+    try:
+        status, headers, body = fetch(server, "GET", "/", {"Sec-Fetch-Site": "cross-site"})
+        assert (status, headers["content-type"], body) == (403, HTML, DOOR)
+        assert headers["content-length"] == str(len(DOOR)) and closed(headers)
+        assert "allow" not in headers
+        assert not any(name.startswith("access-control") for name in headers)
+        status, headers, body = fetch(server, "GET", "/?utm_source=chatgpt.com",
+                                      {"Origin": "http://evil.example"})
+        assert (status, body) == (403, DOOR) and closed(headers)
+        for method, path in (("GET", "/estado"), ("HEAD", "/"), ("POST", "/"), ("GET", "/acao"),
+                             ("BREW", "/")):
+            status, headers, body = fetch(server, method, path, {"Sec-Fetch-Site": "same-site"})
+            assert (status, body, headers["content-length"]) == (403, b"", "0"), (method, path)
+            assert closed(headers)
+        forged = {"Host": "evil.example", "Sec-Fetch-Site": "cross-site"}
+        assert fetch(server, "GET", "/", forged)[::2] == (403, b"")
+        assert fetch(server, "GET", "/", {"Sec-Fetch-Site": "same-origin"})[::2] == (
+            200, desk.document())
+    finally:
+        logger.remove(sink)
+    assert logged == ["Mesa: pedido de fora recusado"] * 8
+    assert ASKED == [] and desk.state() == before

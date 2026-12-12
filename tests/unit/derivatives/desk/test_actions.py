@@ -81,7 +81,12 @@ def test_ac1_the_panel_of_a_proposal_carries_one_terminal_line_per_button() -> N
     view = ticket()
     found = controls(actions(view))
     buy, sell = "BOVAK1500", "BOVAK1550"
+    choose = "clique num bid (vende) ou num ask (compra) da cadeia."
     assert found.buttons == [
+        ("montar-0", f"montar {buy}", f"Perna {buy}: {choose}", "montar-0",
+         f"Trocar {buy} pela cadeia"),
+        ("montar-1", f"montar {sell}", f"Perna {sell}: {choose}", "montar-1",
+         f"Trocar {sell} pela cadeia"),
         ("preco-0", f"alterar {buy} preco", f"Novo valor: preço-limite de {buy}", "preco-0",
          f"Alterar preço-limite de {buy}"),
         ("quantidade-0", f"alterar {buy} quantidade", f"Novo valor: quantidade de {buy}",
@@ -96,7 +101,7 @@ def test_ac1_the_panel_of_a_proposal_carries_one_terminal_line_per_button() -> N
         ("confirmar", "confirmar 1 fd1fa10e0dd4", None, "revisar",
          "Confirmar versão 1 (resumo fd1fa10e0dd4)"),
     ]
-    assert found.inside == [False] * 6 + [True]
+    assert found.inside == [False] * 8 + [True]
     page = actions(view)
     assert page.startswith('<div class="acoes"><h2>Ações desta página</h2>'
                            f'<p class="nota">{NOTE}</p><div class="botoes">')
@@ -243,10 +248,11 @@ def test_ac7_every_line_a_button_carries_passes_the_barrier_of_the_server(
 ) -> None:
     """Nenhum botão pede o que a barreira recusaria: verbo permitido, uma linha, dentro do teto."""
     for _, line, target, _, _ in controls(actions(at(name, steps, seq, moment))).buttons:
-        sent = (line + " 3,10" if target is not None else line).encode("utf-8")
+        tail = " X venda 3,10" if line.startswith("montar") else " 3,10"
+        sent = (line + tail if target is not None else line).encode("utf-8")
         assert command(sent, len(sent)) == sent.decode("utf-8") and len(sent) <= MAX_BODY
         assert line.split(" ")[0] in VERBS and "sair" not in line.split(" ")
-        assert (target is not None) is line.startswith("alterar")
+        assert (target is not None) is line.startswith(("alterar", "montar"))
 
 
 def test_ac8_on_the_live_desk_the_notice_and_the_actions_go_inside_the_ticket_section() -> None:

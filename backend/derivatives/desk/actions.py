@@ -14,6 +14,7 @@ SHORT = 12
 OPEN = ("LIVE", "PARTIAL")
 NET = {Nature.DEBIT: "Paga no máximo ", Nature.CREDIT: "Recebe no mínimo ",
        Nature.ZERO: "Líquido zero: "}
+PICK = "clique num bid (vende) ou num ask (compra) da cadeia."
 NOTE = ("Cada botão pede uma linha ao terminal, que decide. O que o terminal responder "
         "aparece em «Resposta», no pé da página.")
 ACTIONS_STYLE = (
@@ -84,10 +85,17 @@ def review(view: TicketView) -> str:
         "</dl>", last, "</details>"))
 
 
+def drafting(view: TicketView) -> bool:
+    """A boleta ainda é proposta: dá para alterar, montar e revisar."""
+    return view.avanco.situacao is not Advance.NOT_APPLICABLE
+
+
 def actions(view: TicketView) -> str:
-    """Painel de ações da boleta: alterar, cancelar ordem aberta, avançar a fita e revisar."""
-    drafting = view.avanco.situacao is not Advance.NOT_APPLICABLE
+    """Painel de ações da boleta: alterar, montar, cancelar ordem, avançar a fita e revisar."""
     edits = "".join(
+        _button(f"montar-{n}", f"montar {leg.serie}", f"Trocar {leg.serie} pela cadeia",
+                f"Perna {leg.serie}: {PICK}") for n, leg in enumerate(view.pernas)
+    ) + "".join(
         _button(f"{word}-{n}", f"alterar {leg.serie} {word}", f"Alterar {label} de {leg.serie}",
                 f"Novo valor: {label} de {leg.serie}")
         for n, leg in enumerate(view.pernas)
@@ -100,6 +108,6 @@ def actions(view: TicketView) -> str:
     return "".join((
         '<div class="acoes"><h2>Ações desta página</h2>',
         f'<p class="nota">{escape(NOTE)}</p><div class="botoes">',
-        edits if drafting else "", cancels,
+        edits if drafting(view) else "", cancels,
         _button("avancar", "avancar", "Avançar a fita um evento"), "</div>",
-        review(view) if drafting else "", "</div>"))
+        review(view) if drafting(view) else "", "</div>"))

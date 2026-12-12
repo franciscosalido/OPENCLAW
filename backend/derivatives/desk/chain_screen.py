@@ -15,6 +15,7 @@ PUT_COLUMNS = ("bid", "ask", "ultimo", "delta", "vi", "serie")
 HEADERS_PT = {"serie": "Série", "vi": "VI compra – venda", "delta": "Delta",
               "ultimo": "Último", "bid": "Bid", "ask": "Ask"}
 type Marks = Mapping[str, tuple[str, str]]
+type Offers = Mapping[str, str]
 TABLE_RULES = (
     ("table", "border-collapse:collapse;width:100%;font-size:.9rem"),
     ("th,td",
@@ -103,7 +104,7 @@ def _series(field: str, side: SideView, classes: str, leg: str) -> str:
 
 
 def _side_cells(field: str, side: SideView | None, columns: tuple[str, ...],
-                marks: Marks) -> str:
+                marks: Marks, offers: Offers) -> str:
     if side is None:
         return _tag("td", field, ABSENT, "vazio").replace("<td ", f'<td colspan="{len(columns)}" ')
     shade = ("dentro",) if side.dentro_do_dinheiro else ()
@@ -111,8 +112,15 @@ def _side_cells(field: str, side: SideView | None, columns: tuple[str, ...],
     marked, leg = marks.get(side.serie, ("", ""))
 
     def cell(name: str, text: str, *classes: str) -> str:
-        mark = ("marcada",) if name == marked else ()
-        return _tag("td", f"{field}.{name}", text, " ".join(classes + shade + mark))
+        look = " ".join(classes + shade + (("marcada",) if name == marked else ()))
+        quote = {"bid": side.bid, "ask": side.ask}.get(name)
+        if name not in offers or quote is None:
+            return _tag("td", f"{field}.{name}", text, look)
+        ident = escape(f"{side.serie}-{name}")
+        line = escape(f"{side.serie} {offers[name]} {quote:f}")
+        return (f'<td data-campo="{field}.{name}" class="{look}"><button type="button" '
+                f'id="{ident}" data-foco="{ident}" data-junta="{line}" disabled>'
+                f"{escape(text)}</button></td>")
 
     cells = {
         "serie": _series(field, side, " ".join(("txt", *shade)), leg),
@@ -125,11 +133,11 @@ def _side_cells(field: str, side: SideView | None, columns: tuple[str, ...],
     return "".join(cells[name] for name in columns)
 
 
-def _row(field: str, line: StrikeView, marks: Marks) -> str:
+def _row(field: str, line: StrikeView, marks: Marks, offers: Offers) -> str:
     marker = ' class="dinheiro"' if line.no_dinheiro else ""
-    return (f"<tr{marker}>" + _side_cells(f"{field}.call", line.call, CALL_COLUMNS, marks)
+    return (f"<tr{marker}>" + _side_cells(f"{field}.call", line.call, CALL_COLUMNS, marks, offers)
             + _tag("td", f"{field}.strike", num(line.strike), "strike")
-            + _side_cells(f"{field}.put", line.put, PUT_COLUMNS, marks) + "</tr>")
+            + _side_cells(f"{field}.put", line.put, PUT_COLUMNS, marks, offers) + "</tr>")
 
 
 def chain_items(view: ChainView, prefix: str = "") -> str:
@@ -146,8 +154,12 @@ def chain_items(view: ChainView, prefix: str = "") -> str:
               f"{len(view.linhas)} de {view.strikes_total}")))
 
 
-def chain_table(view: ChainView, marks: Marks | None = None, prefix: str = "") -> str:
-    """Tabela espelhada; ``marks`` leva, por série, a coluna a marcar e o texto da perna."""
+def chain_table(view: ChainView, marks: Marks | None = None, prefix: str = "",
+                offers: Offers | None = None) -> str:
+    """Tabela espelhada; ``marks`` leva, por série, a coluna a marcar e o texto da perna.
+
+    ``offers`` leva, por coluna de oferta, a palavra que o botão da célula junta ao pedido.
+    """
     def heads(columns: tuple[str, ...]) -> str:
         return "".join(f'<th class="txt">{HEADERS_PT[c]}</th>' if c == "serie"
                        else f"<th>{HEADERS_PT[c]}</th>" for c in columns)
@@ -158,7 +170,7 @@ def chain_table(view: ChainView, marks: Marks | None = None, prefix: str = "") -
         '<th class="grupo">Strike</th>',
         f'<th class="grupo" colspan="{len(PUT_COLUMNS)}">Puts</th></tr><tr>',
         heads(CALL_COLUMNS), "<th></th>", heads(PUT_COLUMNS), "</tr></thead><tbody>",
-        "".join(_row(f"{prefix}linhas.{i}", line, marks or {})
+        "".join(_row(f"{prefix}linhas.{i}", line, marks or {}, offers or {})
                 for i, line in enumerate(view.linhas)),
         "</tbody></table></div>"))
 

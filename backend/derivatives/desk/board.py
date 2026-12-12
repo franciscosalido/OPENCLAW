@@ -15,6 +15,7 @@ FROZEN = ('<p class="congelado alerta" role="alert">TELA PARADA · congelada às
           f'<span class="hora">{NEVER}</span> (hora deste computador): isto não vale para '
           "confirmar. Os botões desta página estão desligados.</p>")
 AIM, QUIET = "Escolha na boleta o que alterar.", "Nenhum pedido feito por esta página."
+UNPICKED = "Escolha antes a perna: botão «Trocar … pela cadeia», na boleta."
 EXPIRED = ("PÁGINA VENCIDA · o servidor foi reiniciado e esta página ficou com a autorização "
            "antiga. Recarregue a página para continuar. Os botões desta página estão "
            "desligados.")
@@ -60,9 +61,14 @@ SCRIPT = (
     '"Sem resposta para o pedido. Confira no terminal antes de repetir."})'
     ".then(function(){done=true;ask()});return true}"
     'main.addEventListener("click",function(ev){'
+    'var pick=ev.target.closest("button[data-junta]");if(pick){if(busy)return;'
+    f'if(line.indexOf("montar ")!==0){{out.textContent="{UNPICKED}";return}}'
+    'if(send(line+" "+pick.getAttribute("data-junta")))'
+    f'{{line="";aim.textContent="{AIM}"}}return}}'
     'var b=ev.target.closest("button[data-acao]");if(!b)return;'
     'if(b.hasAttribute("data-alvo")){line=b.getAttribute("data-acao");'
-    'aim.textContent=b.getAttribute("data-alvo");box.value="";box.focus()}'
+    'aim.textContent=b.getAttribute("data-alvo");box.value="";'
+    'if(line.indexOf("montar ")!==0)box.focus()}'
     'else send(b.getAttribute("data-acao"))});'
     'function apply(){var typed=box.value.trim();'
     'if(line&&typed&&send(line+" "+typed))box.value=""}'

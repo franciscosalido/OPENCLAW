@@ -11,10 +11,12 @@ from loguru import logger
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from backend.derivatives.desk.actions import ACTIONS_STYLE, actions
+from backend.derivatives.desk.actions import ACTIONS_STYLE, actions, drafting
 from backend.derivatives.desk.board import FROZEN, Board, shell
 from backend.derivatives.desk.chain_view import ChainViewRefusal
-from backend.derivatives.desk.page import DESK_STYLE, DeskRefusal, desk_body, desk_title
+from backend.derivatives.desk.page import (
+    DESK_STYLE, OFFER_STYLE, DeskRefusal, desk_body, desk_title,
+)
 from backend.derivatives.desk.server import LOOPBACK, serve
 from backend.derivatives.desk.turns import Turns
 from backend.derivatives.ticket.view import TicketView
@@ -42,9 +44,10 @@ def main(argv: list[str] | None = None, *, lines: Iterator[str] | None = None,
     try:
         chain, first = views(args)
         secret = secrets.token_urlsafe(32)
-        board = Board(*shell(desk_title(chain), first.aviso, DESK_STYLE + ACTIONS_STYLE, secret),
+        style = DESK_STYLE + OFFER_STYLE + ACTIONS_STYLE
+        board = Board(*shell(desk_title(chain), first.aviso, style, secret),
                       boot or secrets.token_hex(4))
-        board.publish(desk_body(chain, first, FROZEN, actions(first)))
+        board.publish(desk_body(chain, first, FROZEN, actions(first), drafting(first)))
     except (ChainViewRefusal, DeskRefusal) as exc:
         logger.error("Mesa não aberta: {}", exc)
         return 2
@@ -56,7 +59,7 @@ def main(argv: list[str] | None = None, *, lines: Iterator[str] | None = None,
         return 2
 
     def watch(view: TicketView) -> None:
-        board.publish(desk_body(chain, view, FROZEN, actions(view)))
+        board.publish(desk_body(chain, view, FROZEN, actions(view), drafting(view)))
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -68,6 +71,9 @@ def main(argv: list[str] | None = None, *, lines: Iterator[str] | None = None,
              "--passos", str(args.passos), "--avanca-ate", str(args.avanca_ate),
              "--boleta", args.boleta, "--instante", args.instante, "--tela", str(args.tela)],
             lines=turns.lines, say=turns.speak, watch=watch)
+    except DeskRefusal as exc:
+        logger.error("Mesa encerrada: {}", exc)
+        code = 2
     finally:
         turns.close()
         server.shutdown()
