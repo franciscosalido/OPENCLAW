@@ -1074,6 +1074,12 @@ de decisão antes de dado real (M4).
   adendo (COOP, `/?…`, 403, `door.py`); depois o implementador roda a rodada oficial
   (`MESA-04A_AD2_CARD_EXECUCAO_E_FECHO.md`), sem mudar nada. Passo manual «servidor» relatado
   por Francisco sem o texto: só registro, não é a prova do §9.
+  **Decisões de Francisco (12/12):** as quatro escolhas do §4 do adendo (COOP, `/?…`, 403,
+  `door.py`) **aceitas**; os mutantes **ficam** no `executa`, rodados pelo implementador no Mac e
+  no Linux (não pelo planejador). Prompt da rodada oficial liberado:
+  `reports/fase04/MESA-04A/planejador/adendo2/MESA-04A_AD2_PROMPT_RODADA_OFICIAL.md` (SHA
+  `7102b766…042d8b`), sem mudar um byte do cartão (`d8bb64d4…0564`), do `executa` ou do roteiro;
+  pede um relatório com as duas instâncias lado a lado, gravado fora do repositório.
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
