@@ -1080,6 +1080,18 @@ de decisão antes de dado real (M4).
   `reports/fase04/MESA-04A/planejador/adendo2/MESA-04A_AD2_PROMPT_RODADA_OFICIAL.md` (SHA
   `7102b766…042d8b`), sem mudar um byte do cartão (`d8bb64d4…0564`), do `executa` ou do roteiro;
   pede um relatório com as duas instâncias lado a lado, gravado fora do repositório.
+- **MESA-04A Adendo 2 INTEGRADO em 12/12/2026: PR #229 (squash) → `main` = `8b5f6b4`**, árvore
+  `7b1f70c` = a da cabeça `e490ee7` (TREE_IGUAL=OK). GO do revisor sem bloqueantes
+  (`RELATORIO_REVISOR_MESA-04A_AD2_MERGE_8b5f6b4.md`; I1–I5 informativos; I3: o relatório do
+  implementador ficou em `/tmp`, Francisco copia para `~/quimera_rodadas/`). Conferido por mim no
+  GitHub: `main` `8b5f6b4` (árvore `7b1f70c`); #227 em `eda841f` (árvore `fccd0c3`) e #228 em
+  `ed2f280` (árvore `f3c0c60`), ambos em rascunho sobre a `9c15aa7`. **Junções recalculadas das
+  cabeças reais:** `main` + #227 = `fec0d29`; + #228 = `586c38b` (as previsões valem). **Prova
+  da porta (§9) na `8b5f6b4`: resultado ainda não recebido pelo planejador.** **Achado do
+  planejador:** o `executa` v2 do 04B não roda mais em modo aplica com a `main` nova: para, de
+  propósito, em `STOP-B` («a main do GitHub mudou a Mesa ou a boleta depois de 9c15aa7»). A
+  integração do 04B segue o §9 do cartão: junção da `main` no ramo (sem rebase, sem push
+  forçado), portões na árvore juntada `fec0d29`, em roteiro novo do planejador.
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
