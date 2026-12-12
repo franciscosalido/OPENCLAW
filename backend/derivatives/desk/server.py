@@ -1,4 +1,8 @@
-"""Servidor local da Mesa D0: só `127.0.0.1`; `GET` lê o quadro e só `POST /acao` pede ação."""
+"""Servidor local da Mesa D0: só `127.0.0.1`; `GET` lê o quadro e só `POST /acao` pede ação.
+
+Quem pede o documento de fora (link de outra página, programa que dirige o navegador)
+recebe a porta de entrada: uma página fixa, sem nada do quadro. O documento não sai.
+"""
 import hmac
 import re
 from collections.abc import Callable
@@ -8,6 +12,7 @@ from typing import NamedTuple
 from loguru import logger
 
 from backend.derivatives.desk.board import CSP, Board
+from backend.derivatives.desk.door import DOOR
 
 LOOPBACK = "127.0.0.1"
 NAMES = (LOOPBACK, "localhost")
@@ -21,6 +26,7 @@ FIXED_HEADERS = (
     ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"), ("Cross-Origin-Resource-Policy", "same-origin"),
     ("Content-Security-Policy", CSP + "; frame-ancestors 'none'"),
+    ("Cross-Origin-Opener-Policy", "same-origin"),
 )
 type Ask = Callable[[str, str], list[str] | None]
 
@@ -35,14 +41,18 @@ class Reply(NamedTuple):
 
 def answer(board: Board, port: int, method: str, path: str, hosts: list[str],
            origins: list[str], sites: list[str]) -> Reply:
-    """Decide a resposta de um pedido; nunca altera o quadro."""
+    """Decide a resposta de um pedido; nunca altera o quadro.
+
+    De fora, o `GET` do documento (com ou sem consulta) leva 403 com a porta; o resto, 403 vazio.
+    """
     local = [f"{name}:{port}" for name in NAMES]
     if len(hosts) != 1 or hosts[0] not in local:
         return Reply(403, HTML, b"")
+    door = DOOR if method == "GET" and path.partition("?")[0] == "/" else b""
     if origins and origins != ["http://" + hosts[0]]:
-        return Reply(403, HTML, b"")
+        return Reply(403, HTML, door)
     if sites and (len(sites) != 1 or sites[0] not in SAME_SITE):
-        return Reply(403, HTML, b"")
+        return Reply(403, HTML, door)
     if method != "GET":
         return Reply(405, HTML, b"")
     if path == "/":
