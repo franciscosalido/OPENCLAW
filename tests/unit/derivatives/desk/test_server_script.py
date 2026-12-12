@@ -19,6 +19,7 @@ from backend.derivatives.desk import page as desk_page
 from backend.derivatives.desk.actions import ACTIONS_STYLE, actions
 from backend.derivatives.desk.board import FROZEN, Board, shell
 from backend.derivatives.desk.chain_view import ChainView
+from backend.derivatives.desk.door import DOOR
 from backend.derivatives.desk.page import DESK_STYLE, desk_body, desk_title
 from backend.derivatives.desk.server import Ask
 from backend.derivatives.desk.server import serve as real_serve
@@ -606,6 +607,35 @@ def test_ds18_a_page_kept_open_across_a_restart_is_refused_and_can_tell_by_the_m
     assert [status for status, _ in got] == [403, 403, 200] and got[:2] == [(403, [])] * 2
     assert got[2][1][0] == "Fita no evento 3."
     assert [text for text in said if text.startswith(ECHO)] == [ECHO + "avancar"]
+
+
+def test_ds19_who_arrives_from_outside_gets_the_door_and_only_the_own_origin_gets_the_desk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Script de verdade: de fora, a porta, sem nada da partida; da própria origem, o documento."""
+    got: list[tuple[int, bytes]] = []
+    leaks: list[str] = []
+    same: list[bool] = []
+
+    def typed(server: ThreadingHTTPServer) -> Iterator[str]:
+        secret, now = key(server), state(server)
+        for headers in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"},
+                        {"Origin": "http://evil.example"}):
+            got.append(fetch(server, "GET", "/", headers)[::2])
+            got.append(fetch(server, "GET", "/estado", headers)[::2])
+        door = DOOR.decode("utf-8")
+        leaks.extend(text for text in (
+            secret, str(now["marca"]).rsplit(".", 1)[0], "BOVA", "SIMULADO", "T1", "Boleta",
+            str(server.server_port)) if text in door)
+        same.append(state(server) == now)
+        clicked = fetch(server, "GET", "/", {"Sec-Fetch-Site": "same-origin"})
+        got.append((clicked[0], b"" if secret.encode("utf-8") in clicked[2] else clicked[2]))
+        yield "sair"
+
+    code, said, _, _ = run(monkeypatch, tmp_path / "tela.html", typed, boot=None)
+    assert code == 0 and got == [(403, DOOR), (403, b"")] * 3 + [(200, b"")]
+    assert leaks == [] and same == [True]
+    assert not any(text.startswith(ECHO) for text in said)
 
 
 def test_ds15_every_warning_and_limit_is_kept_on_the_way_to_the_confirmation(
