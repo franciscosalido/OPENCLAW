@@ -1114,6 +1114,12 @@ de decisão antes de dado real (M4).
   27; suíte 12.456/16; mutantes do 05.1 66/66. Rodada inteira de verdade do passo mac: 51/51,
   `ACEITE_MAC=OK`. Ensaio: 16 casos, 23 rodadas, 0 erros, mais as guardas de árvore e conflito.
   Para o revisor: título do squash do #228 (sugestão no §6 do cartão; `commit_title` no merge).
+- **MESA-05.1 INTEGRADO (12/12): PR #228 → `main` `c016094`** (árvore `586c38b`; GO do revisor).
+  **MESA-05.2 em liberação, PAUSADO por pedido de Francisco (queda de internet):** roteiro e executa
+  prontos na nuvem do planejador (molde do Adendo 2; executa `b1ab441c…81cb5`), rodada inteira de
+  verdade do passo mac 71/71 `ACEITE_MAC=OK`; ensaio em curso (14 de 16 casos ok, 0 erros até a
+  pausa). Correção: suíte do verde num clone = 12.482/16 (não 12.485). Falta: terminar o ensaio,
+  selar o cartão de liberação, entregar no Mac/OKF. Nada foi publicado no GitHub para o 05.2.
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
