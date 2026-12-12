@@ -1,0 +1,328 @@
+{
+  "$defs": {
+    "Event": {
+      "description": "Evento de replay aceito por uma máquina ou registrado no recibo.",
+      "enum": [
+        "divergence",
+        "external",
+        "pause",
+        "resume",
+        "preview",
+        "arm",
+        "trigger",
+        "confirm",
+        "deny",
+        "start",
+        "complete",
+        "stop",
+        "expire",
+        "uncertain",
+        "reconcile",
+        "request_cancel",
+        "venue_live",
+        "venue_partial",
+        "venue_fill",
+        "venue_cancelled",
+        "venue_cancel_rejected_live",
+        "venue_cancel_rejected_partial",
+        "venue_expired",
+        "venue_rejected"
+      ],
+      "title": "Event",
+      "type": "string"
+    },
+    "Integrity": {
+      "description": "Resultado da conferência da cadeia de hashes.",
+      "enum": [
+        "INTEGRO",
+        "ADULTERADO"
+      ],
+      "title": "Integrity",
+      "type": "string"
+    },
+    "OrderState": {
+      "description": "Estado de uma ordem conforme eventos do simulador da venue.",
+      "enum": [
+        "PENDING_SEND",
+        "LIVE",
+        "PARTIAL",
+        "FILLED",
+        "CANCEL_REQUESTED",
+        "CANCELLED",
+        "EXPIRED",
+        "REJECTED",
+        "UNCERTAIN"
+      ],
+      "title": "OrderState",
+      "type": "string"
+    },
+    "ReceiptEntry": {
+      "additionalProperties": false,
+      "description": "Um evento do recibo: o que a visão mostra e o nome do que ela guarda sem mostrar.\n\n`nao_exibidos` lista os campos que estão no evento, entram no hash e não são traduzidos\naqui. Ausência de um campo é `None`, nunca zero.",
+      "properties": {
+        "estado_boleta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TicketState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "estado_ordem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OrderState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evento": {
+          "$ref": "#/$defs/Event"
+        },
+        "execucao": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Execucao"
+        },
+        "fato": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fato"
+        },
+        "hash": {
+          "title": "Hash",
+          "type": "string"
+        },
+        "instante": {
+          "format": "date-time",
+          "title": "Instante",
+          "type": "string"
+        },
+        "motivo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Motivo"
+        },
+        "nao_exibidos": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Nao Exibidos",
+          "type": "array"
+        },
+        "ordem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ordem"
+        },
+        "preco": {
+          "anyOf": [
+            {
+              "gt": 0,
+              "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[Ee][+-]?[0-9]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Preco"
+        },
+        "quantidade": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quantidade"
+        },
+        "resumo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Resumo"
+        },
+        "rotulo": {
+          "title": "Rotulo",
+          "type": "string"
+        },
+        "seq": {
+          "exclusiveMinimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "versao": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Versao"
+        }
+      },
+      "required": [
+        "seq",
+        "instante",
+        "evento",
+        "rotulo",
+        "estado_boleta",
+        "ordem",
+        "estado_ordem",
+        "execucao",
+        "quantidade",
+        "preco",
+        "versao",
+        "resumo",
+        "motivo",
+        "fato",
+        "nao_exibidos",
+        "hash"
+      ],
+      "title": "ReceiptEntry",
+      "type": "object"
+    },
+    "TicketState": {
+      "description": "Estado do conjunto, independente dos estados de cada perna.",
+      "enum": [
+        "DRAFT",
+        "ARMED",
+        "TRIGGERED",
+        "CONFIRMED",
+        "WORKING",
+        "COMPLETED",
+        "STOPPED",
+        "DENIED",
+        "EXPIRED",
+        "UNCERTAIN"
+      ],
+      "title": "TicketState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Recibo de uma boleta com a conferência da cadeia à vista.\n\nAdulterado não mostra evento algum: contagem e cabeça ficam ausentes, com o motivo literal.\nSem âncora, a conferência prova os elos; só uma âncora externa prova que nada foi cortado\ndo fim.",
+  "properties": {
+    "ancora": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Ancora"
+    },
+    "aviso": {
+      "title": "Aviso",
+      "type": "string"
+    },
+    "boleta": {
+      "title": "Boleta",
+      "type": "string"
+    },
+    "cabeca": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Cabeca"
+    },
+    "eventos": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Eventos"
+    },
+    "formato": {
+      "const": 1,
+      "title": "Formato",
+      "type": "integer"
+    },
+    "integridade": {
+      "$ref": "#/$defs/Integrity"
+    },
+    "linhas": {
+      "items": {
+        "$ref": "#/$defs/ReceiptEntry"
+      },
+      "title": "Linhas",
+      "type": "array"
+    },
+    "motivo": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Motivo"
+    }
+  },
+  "required": [
+    "formato",
+    "aviso",
+    "boleta",
+    "integridade",
+    "motivo",
+    "ancora",
+    "eventos",
+    "cabeca",
+    "linhas"
+  ],
+  "title": "ReceiptView",
+  "type": "object"
+}
