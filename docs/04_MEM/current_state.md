@@ -4,7 +4,1225 @@
 > review. Read after `docs/04_MEM/AGENT_CONTEXT.md`. Update at the end of
 > meaningful sessions.
 
-**Última atualização:** 2026-11-24 · **Turno:** Claude (DL3-PR07F1 integrado). **Fase 3 estendida encerrada.**
+**Última atualização:** 2026-12-12 · **Turno:** Claude (planejador). **Fase 4 em andamento:** DL4-PR00 a DL4-PR03D integrados; Adendo 2 à ADR-0024 integrado (`fb95fb0`); DL4-PR03E1 e Adendo 1 integrados (`18007fc`, PR #206, GO do revisor); D-1 decidida por Francisco (inclui o livro); DL4-PR03E1B e Adendo 1 integrados (`ada1c54`, PR #207, GO do revisor); DL4-PR03E1C integrado (`531b57e`, PR #208, GO do revisor); DL4-PR03E1D integrado (`cf38aba`, PR #209, GO do revisor); DL4-PR03E2 integrado (`073899a`, PR #210, GO do revisor); Adendo 1 ao E2 integrado (`1a848ca`, PR #211); DL4-PR03E fechado; L2 decidida por Francisco em 03/12/2026: terminal; supercartão DL4-PR04 liberado em 04/12/2026; PR #213 integrado em `baca4f5` (DL4-PR04 fechado com os dois adendos); PR #214 integrado em `99a880a` (DL4-PR05 fechado); L8 decidida e prova de uso do terminal feita (05/12/2026). PR #216 integrado em `1d63fd5` (DL4-PR06, `cancelar <ordem>` pelo teclado, GO do revisor). PR #217 integrado em `7f179aa` (Adendo 1 ao DL4-PR06, GO do revisor). PR #218 integrado em `f37eede` (DL4-MC01, GO do revisor). Frente Mesa aberta (D-A, D-B e D-C: sim). PR #220 integrado em `0e8cbc9` (MESA-01, GO do revisor). PR #221 integrado em `9d37816` (Adendo 1 ao MESA-01, GO do revisor). PR #222 integrado em `8d14cad` (MESA-02A, GO do revisor). PR #223 integrado em `381e7bb` (MESA-02B, GO do revisor). PR #224 integrado em `798404a` (Adendo 1 ao MESA-02B, GO do revisor). ADR-0029 integrado em `260ec52` (PR #219). PR #225 integrado em `94070f6` (MESA-03 e Adendo 1). MESA-04A (a página pede ações) liberado em 09/12/2026, aguarda implementador; provas de uso do MESA-01, do MESA-02B e do MESA-03 aguardam Francisco. Decisão de Francisco em 09/12/2026: canal simulado permitido para a Helena (marco futuro, sem cartão). Adendo 1 ao MESA-04A liberado em 09/12/2026 (página vencida depois de reinício e paridade pelo recibo inteiro): o implementador roda o roteiro do cartão e depois o do adendo, no mesmo PR. **10/12/2026:** as duas partes rodaram no Mac arm64 e a cabeça de cinco commits `1d65916` (árvore `4bd8d38`) está publicada; faltam a conferência Linux, o PR em rascunho e a revisão final. Sem GO ainda. Fecho liberado ao implementador em 10/12/2026: uma linha (`MESA-04A_FECHO_roteiro.sh`) faz a conferência Linux no contêiner e abre o PR em rascunho. **MESA-04A e Adendo 1 integrados em 10/12/2026 pelo PR #226: `main` = `9c15aa7` (árvore `4bd8d38`). Próximo cartão: MESA-04B.** Prova de uso do MESA-04A: a tentativa de 10/12, 11:45:56, foi INTERROMPIDA por ambiente (aba automatizada), sem item contado; prompt v2 emitido (endereço digitado e portão G0) e a prova recomeça na `9c15aa7`. Adendo 2 ao MESA-04A (porta de entrada para pedido de fora) liberado ao implementador em 10/12/2026, em PR próprio; não bloqueia a prova. Em 11/12: nada do adendo rodou ainda; cartão de execução e fecho promovido (uma linha, registro externo, aceite, fecho); ordem confirmada: Adendo 2 integrado, depois MESA-04B; RESULTADO v2 da prova de uso ainda não recebido. **Decisão de Francisco em 10/12 (reverte a ordem):** adiar a execução do Adendo 2 e seguir com o MESA-04B, isolado, em PR de rascunho sobre a `9c15aa7`; o 04B só é integrado depois do Adendo 2. Supercartão do MESA-04B emitido em 11/12. **11/12, depois:** Adendo 1 ao MESA-04B publicado no PR #227 (cabeça `eda841f`, árvore `fccd0c3`, 4 commits, rascunho) e com **GO remoto do revisor para o adendo**; o GO de integração segue preso ao §9 do supercartão e à rodada presencial. **Supercartão do MESA-05.1 emitido em 11/12** (núcleo de leitura de Posições e Recibo), para aplicação remota em PR próprio; **MESA-05.2 prototipado em 12/12** (Posições e Recibo na Mesa viva; visor de recibo salvo), sem PR até 04B e 05.1 finais.
+
+## Fase 04 — A boleta que Francisco consegue usar — EM ANDAMENTO
+
+Blueprint: `claude/derivativos/FASE4_BLUEPRINT.md` (projeto). Cartões versionados em
+`docs/specs/derivatives/fase4/`. Tudo em simulador D0, com dado sintético, sem rede e sem
+corretora. A ADR-0024 segue sem vigência operacional; `CLAUDE.md` e a ADR-007 seguem
+vigentes.
+
+Fila decidida por Francisco em 24/11/2026:
+
+| PR | Entrega | Situação |
+|---|---|---|
+| DL4-PR00 | piso e lock do pydantic em 2.14.4 | integrado, PR #186, `128e78d` |
+| DL4-PR01 | contrato de visão (`ticket_view`, `formato` 1) | integrado, PR #188, `565136d` |
+| DL4-PR02 | três roteiros de trava de BOVA11 e gabarito do M1 | integrado, PR #191, `6ca0e5f` |
+| DL4-PR03 | tela HTML estática; prova de uso do M1 | integrado, PR #193, `de2d871` |
+| DL4-PR03B | visão formato 2: os dados da tela v3 | integrado, PR #196, `2bd6613`; revisão pós-merge com GO mantido |
+| DL4-PR03C | tela v3 em replay, lendo a visão formato 2; recusa por multiplicador; teste do meio centavo | integrado, PR #199, `5395015`; GO do revisor com suíte e 40 mutantes refeitos em duas plataformas |
+| DL4-PR03D | cotação antiga como aviso (limite de 15 s); sessão `bova_vencida`, gabarito e âncora refeitos | integrado, PR #202, `e29dc1a`; GO do revisor em 29/11/2026, suíte e 24 mutantes refeitos em duas plataformas |
+| Adendo 2 à ADR-0024 | venda sem cobertura rastreada deixa de ser recusada | autorizado em 25/11/2026; **falta o commit de autoria de Francisco** |
+| DL4-PR03E | venda sem cobertura rastreada: aviso de verificação, sem proibir nem travar | autorizado em 25/11/2026; depende do Adendo 2; sem cartão |
+| DL4-PR04 a PR06 | confirmar uma versão, acompanhar por perna, visor de recibo (M2) | — |
+| DL4-PR07 | alvo de spread que só avisa (M3) | — |
+| DL4-PR08 e PR09 | leitura OpLab e confiabilidade da VI (M4) | condicionais; exigem liberação assinada do D1 |
+
+Entregue pelo DL4-PR00:
+- `pyproject.toml` declara `pydantic>=2.14.4,<3`; o lock trava 2.14.4. O delta foi de
+  quatro pacotes (pydantic, pydantic-core, typing-extensions, typing-inspection).
+- `tests/architecture/test_pydantic_floor.py` impede o piso de voltar abaixo de 2.14.2 e o
+  portão de rodar sobre ambiente que não é o do lock.
+- Os avisos GHSA-qpmf-fgh3-ff25 e GHSA-3r8g-cqwr-jr29 não atingiam a configuração do
+  QUIMERA. A atualização foi preventiva.
+
+Entregue pelo DL4-PR01:
+- `TicketEngine.reading(now)`: consulta sem efeito do que a confirmação conferiria.
+  `confirm` usa o mesmo trecho (`_admissible`); ordem e texto das recusas não mudaram.
+- `backend/derivatives/ticket/view.py`: `ticket_view(session, ticket, now)` devolve pernas,
+  custo, dois riscos, cotação e guarda por perna, guarda do conjunto e situação de avanço
+  com o motivo literal do motor. Esquema publicado em
+  `docs/specs/derivatives/fase4/schemas/visao.schema.json`.
+- Adendo 1 (Codex, autorizado por Francisco): a visão não depende do contexto decimal de
+  quem chama.
+- Portão da cabeça `af60eee`: 11.685 aprovados, 16 pulados; mypy estrito e Pyright limpos.
+
+Entregue pelo DL4-PR02:
+- Três sessões sintéticas de trava de BOVA11 em
+  `tests/fixtures/derivatives/synthetic/ticket/sessions/`: `bova_calmo` (call a débito,
+  termina Concluída), `bova_vencida` (put a crédito, recusada por cotação vencida e depois
+  Concluída) e `bova_adverso` (call a débito, recusada por leilão, termina Proposta).
+- `bova.gabarito.json`: 6 perguntas e 18 respostas da prova de uso do M1, uma foto por
+  sessão. Bytes presos por SHA-256 em `test_bova_sessions.py`.
+- Nenhum arquivo de produção mudou: o simulador já produzia as três situações.
+- Portão da cabeça `c9311f9`: 11.697 aprovados, 16 pulados; mypy estrito e Pyright limpos.
+
+Entregue pelo DL4-PR03:
+- `backend/derivatives/ticket/screen.py` (`render_ticket`) e
+  `scripts/derivatives_ticket_screen.py`: tela HTML estática, sem script nem rede, gerada de
+  um ponto do replay.
+
+Prova de uso do M1 (Francisco, 25/11/2026): `bova_calmo` 6 de 6, `bova_vencida` 6 de 6,
+`bova_adverso` 6 de 6 na segunda tentativa. **18 de 18 de conteúdo.** Todo valor estava na
+tela; a tela obrigava a caçar a resposta, e Francisco julgou o layout ruim. O M1 está aceito
+quanto ao conteúdo; o layout é refeito na tela v3 (DL4-PR03B e DL4-PR03C).
+
+Tela v3 (25/11/2026): Francisco aprovou o protótipo v2 com ressalvas e o revisor escreveu
+`claude/derivativos/PROPOSTA_TELA_V3_PARA_PLANNER_2026-11-25.md`. O planejador fatiou:
+dados (DL4-PR03B), tela (DL4-PR03C), guarda (DL4-PR03D), cobertura (DL4-PR03E). Ficam fora da fila:
+cadeia espelhada (sem fonte de cadeia), ciclo de atualização de 15 s (só ao vivo, M4) e
+métricas probabilísticas (com o DL4-PR09).
+
+**Decisões de Francisco assinadas em 25/11/2026** (no chat de planejamento; texto integral
+no §9.2 do cartão DL4-PR03B). Nenhuma das duas entra no DL4-PR03B nem no DL4-PR03C.
+
+1. **Cotação antiga nunca bloqueia, só avisa.** Reverte a L3 de 24/11 só nesse ponto.
+   «cotação vencida» passa de bloqueio a cautela, com limite configurável de 15 s. Perda de
+   sequência, leilão, suspensão, livro inválido e livro incompleto continuam bloqueando.
+   Cartão: DL4-PR03D. A sessão `bova_vencida`, o recibo, a âncora e as respostas 5 e 6 do
+   gabarito são refeitos antes do código.
+2. **Venda de call ou put sem cobertura rastreada é permitida, com aviso de verificação.**
+   Vale para a venda descoberta e para a coberta por ativo que o QUIMERA não rastreia (ação
+   ou dinheiro). Proibir ou travar não entra na versão 4. Reverte a regra de cobertura de
+   21/11 e o que a ADR-0024 fixa. Exige o **Adendo 2 à ADR-0024**, com commit de autoria de
+   Francisco, antes do cartão DL4-PR03E. Muda `plan_legs`, a exposição e o livro de
+   reservas. O Adendo 2 tem de dizer como a venda descoberta convive com a garantia do
+   Adendo 1. Segue tudo em simulador D0; a ADR-007 não muda.
+
+Decisões de Francisco que valem para os próximos cartões:
+- L3: mercado adverso é só o que `guards.assess` já emite. Condição nova é cartão de motor.
+  Revertida em 25/11/2026 só para «cotação vencida» (decisão 1 acima); vale até o DL4-PR03D integrar.
+- L4: o risco aparece em dois números, com rótulos distintos: desembolso se só a compra
+  executar e pior resultado no vencimento. O rótulo é «pior resultado», não «perda máxima».
+- Lembrete para o DL4-PR09 (25/11/2026): VI, gregas e preços teóricos seguem em float64,
+  sem arredondar cedo; oráculos com `mpmath` e estudo de convergência das malhas; a
+  incerteza da VI vem do spread e da vega, não do número de casas.
+
+Pendências sem cartão:
+- `tests/integration` tem 4 falhas conhecidas na `main`, anteriores à Fase 4 e iguais nas
+  duas versões do pydantic. São defeitos dos próprios testes. Precisam de cartão de
+  correção antes do M4. Até lá, a linha de base de cada cartão é «as mesmas 4, pelos IDs».
+- `Literal[1]` do `formato` da visão aceita `true` e `1.0` na leitura. Endurecer quando a
+  tela (DL4-PR03) passar a ler a visão.
+- A docstring de `series_code` em `test_bova_sessions.py` diz «formato B3», mas o número
+  `strike × 10` é convenção sintética do projeto. Corrigir no próximo PR que tocar o arquivo.
+- A fonte do spread para o gatilho do DL4-PR07 não está decidida: o gatilho atual olha uma
+  série só.
+
+Revisão pós-merge do PR #196 (26/11/2026, Linux aarch64, suíte, tipagem e 23 mutantes
+refeitos pelo revisor): GO mantido. Dois achados viraram pré-requisito do DL4-PR03C: L-1
+(nenhum teste fixava o meio centavo do equilíbrio) e S-2 (`acima_do_meio` ignora o
+multiplicador). Os dois estão no cartão DL4-PR03C. Fica sem cartão: **o motor ignora o
+multiplicador do contrato em todo valor em reais**; inofensivo com as fixtures (1), precisa
+de decisão antes de dado real (M4).
+
+### Próximo turno (aviso ao implementador e ao revisor)
+
+- **DL4-PR03D integrado** em `e29dc1a` (PR #202), com o Adendo 1 no cartão versionado.
+- **Ramo `ci/dl4-pr03d-abertura`:** decisão do planejador em 29/11/2026: o card de automação
+  «Limpar ramo do PR 202» **não é rodado** e pode ser descartado; o revisor apaga esse ramo
+  com um comando, como manda o Adendo 1 §4.4. Conferido: o ramo aponta para `2bd6613` e não
+  tem commit fora da `main`. Política geral de limpeza de ramos fica fora da Fase 4.
+- **Entra no DL4-PR03E, como reforço de teste (L-1 do revisor):** G21, perna A em leilão e
+  fresca, perna B com 16 s, [compra, venda] → BLOCKED («leilão», «cotação antiga»); e G22,
+  a ordem inversa → BLOCKED («cotação antiga», «leilão»). Medidos na `main` `e29dc1a`.
+- **S-1 do revisor, aceito por Francisco em 29/11/2026** (ele respondeu repetindo a
+  recomendação do planejador; lido como «sim»): a idade antiga fica sempre em laranja, e o
+  marca-texto fica só na coluna «Guarda da perna». Entra no DL4-PR03E; muda o S13 e os
+  SHA-256 das telas.
+- **Prova de uso da tela v3 (29/11/2026):** Francisco delegou a conferência ao planejador.
+  Lidas no navegador as três telas da `main` `e29dc1a`: as 18 respostas do gabarito estão na
+  tela. **Não é prova com humano**; fica registrada como conferência de conteúdo. Três
+  defeitos de tela achados: a coluna «Guarda da perna» é cortada abaixo de 1.462 px; no
+  celular o cartão «Destino» cobre o título; o rótulo do pior resultado encosta na linha do
+  equilíbrio. Entram no DL4-PR03E2.
+- **Adendo 2 à ADR-0024:** integrado em `fb95fb0` (PR #205), com autoria de Francisco. Vale.
+- **DL4-PR03E1 (motor):** cartão em `claude/derivativos/cards/DL4-PR03E1_SUPERCARD.md`, com
+  `DL4-PR03E1_PROTOTIPO.patch` (`ebc63f19c104…`) e `DL4-PR03E1_verifica.sh`. Campo
+  `untracked_sales` na boleta; `plan_legs`, livro de reservas e motor aceitam a venda
+  declarada; sessão `bova_descoberta`; G21 e G22. **Não muda guarda, visão, tela nem
+  recibo.** Esperado: 11.756 aprovados, 16 pulados; os 13 arquivos das seis sessões
+  idênticos; vermelho com 17 falhas e 715 aprovações na boleta; 27 mutantes.
+- **PR #206, NO-GO do revisor (29/11/2026) e Adendo 1:** B-1 — a série declarada podia ser,
+  ela mesma, a fonte de proteção de outra venda da boleta (autorização de cobertura). Erro
+  do planejador no desenho. Correção de uma linha em `plan_legs` e SC4 reforçado, em
+  `claude/derivativos/cards/DL4-PR03E1_ADENDO_1.md`, com `DL4-PR03E1_ADENDO_1.patch`
+  (`2bca70bfa241…`, sobre `0b426a0`) e `DL4-PR03E1_verifica_v2.sh`. Contagens inalteradas
+  (732 e 11.756); 30 mutantes.
+- **Ambiente do Mac:** as 7 falhas da parada vêm de `ALL_PROXY` (proxy SOCKS sem `socksio`),
+  provado na base pelo revisor. O portão roda sem `ALL_PROXY` e `all_proxy`; não instalar
+  `socksio`.
+- **PR #206 integrado em `18007fc` (29/11/2026), GO do revisor** na cabeça `32c284b`.
+- **D-1, decidida por Francisco (29/11/2026):** «cobertura rastreada» **inclui** o que o
+  livro de reservas rastreia das boletas abertas da conta.
+- **DL4-PR03E1B (cartão pronto, aguarda implementador):**
+  `claude/derivativos/cards/DL4-PR03E1B_SUPERCARD.md`, com `DL4-PR03E1B_PROTOTIPO.patch`
+  (`1677954b8334…`, sobre `18007fc`) e `DL4-PR03E1B_verifica.sh` (`95cb9b56206d…`). Só
+  `sequencing.py` em produção (520 linhas, teto 525). Três recusas: D-1 nas duas ordens no
+  livro («venda declarada tem cobertura rastreada» para quem declara; «série com venda
+  declarada em outra boleta» para quem compra); D-2 no plano (série já vendida na foto com
+  par não pode ser declarada); L-3 no SC4. Testes: SC4 reforçado, SC14 e SC15 novos.
+  Esperado: 734 na boleta; 11.758 aprovados, 16 pulados; vermelho com 3 falhas e 731
+  aprovações; 15 arquivos das sete sessões idênticos; 45 mutantes.
+- **Decisão do planejador que Francisco pode vetar (D2 do cartão):** depois de uma venda
+  declarada enviada ou executada, nenhuma boleta da conta compra essa série até a foto
+  nova, o que inclui recomprá-la. A alternativa (o livro abater a compra da posição vendida
+  declarada) é função nova e pede cartão próprio.
+- **PR #207, NO-GO do revisor na cabeça `130e7a1` (29/11/2026), por B-2:** a série vendida
+  coberta numa boleta podia ser declarada em outra, nas duas ordens, e a conta travava na
+  foto seguinte. Erro do planejador: o §0.1 do cartão dizia «coberta», a regra só olhava a
+  compra, e o SC11 do E1 prendia a convivência. **Francisco decidiu a opção (a):** o §0.1
+  vale como escrito.
+- **Adendo 1 ao E1B (emitido, aguarda implementador):**
+  `claude/derivativos/cards/DL4-PR03E1B_ADENDO_1.md`, com `DL4-PR03E1B_ADENDO_1.patch`
+  (`4bd103584943…`, sobre `130e7a1`) e `DL4-PR03E1B_verifica_v2.sh` (`bea5020a13b4…`).
+  `_declared` vira `_sold(account, declared)`; `sequencing.py` em 521 linhas, teto 530.
+  SC11 invertido (nome novo), SC6 ajustado, SC16 novo. Esperado: 735 na boleta; 11.759
+  aprovados, 16 pulados; vermelho com 3 falhas e 732 aprovações; 15 arquivos idênticos; 51
+  mutantes.
+- **PR #207 integrado em `ada1c54` (30/11/2026), GO do revisor** na cabeça `7b2fd9b`. B-2
+  fechado nas duas ordens.
+- **DL4-PR03E1C (cartão liberado; D-3 decidida por Francisco em 03/12/2026: sim, recusar):**
+  `claude/derivativos/cards/DL4-PR03E1C_SUPERCARD.md`, com `DL4-PR03E1C_PROTOTIPO.patch`
+  (`c644b99150d2…`, sobre `ada1c54`) e `DL4-PR03E1C_verifica.sh` (`94138f6c0a7a…`).
+  D-3: a venda declarada da ponta comprada de um par da foto é recusada no plano (hoje é
+  aceita e trava a conta na foto seguinte). L-1: bloco novo no SC16 prende o filtro de
+  conta de `_sold`. `sequencing.py` em 522 linhas; SC4, SC14, SC15 e SC16 mudam; nenhum
+  teste novo. Esperado: 735 e 11.759/16; vermelho 1 e 734; 15 arquivos idênticos; 53
+  mutantes derrubados e o 44 equivalente. A outra saída (foto descartar pares zerados)
+  quebra 274 testes e impede abrir trava nova.
+- **PR #208 integrado em `531b57e` (03/12/2026), GO do revisor** na cabeça `caa4dc0`.
+- **DL4-PR03E1D (cartão liberado; D-4 decidida por Francisco em 03/12/2026: opção (a)):**
+  `claude/derivativos/cards/DL4-PR03E1D_SUPERCARD.md`. Anexos no Mac, em
+  `~/projetos/OPENCLAW/reports/fase04/DL4-PR03E1D/planejador/`, com SHA-256 conferido no
+  local (patch `1b00b4a4da00…`, `verifica.sh` `292f18f628c6…`, três sondas). D-4: a venda
+  declarada da ponta vendida de par zerado é aceita e trava a conta (390 de 2.520 na
+  sonda). O cartão executa a opção (a): série que aparece em qualquer par da foto não pode
+  ser declarada; sai o código que fica inalcançável (`candidates`, `paired` e a regra do
+  Adendo 1 do E1B no livro), com equivalência medida em 210.864 admissões. L-2 no SC4; L-1
+  passa do SC16 (que sai) para o SC14; SC11 troca de assunto. Esperado: 734 na boleta;
+  11.758 aprovados, 16 pulados; vermelho 2 e 732; `sequencing.py` em 519 linhas; 52
+  mutantes derrubados, o 44 equivalente, 13 extintos.
+- **PR #209 integrado em `cf38aba` (03/12/2026), GO do revisor** na cabeça `2e95912`. A D-4
+  está fechada: nenhuma venda declarada aceita trava mais a foto seguinte.
+- **DL4-PR03E2 (cartão liberado ao implementador, 03/12/2026):**
+  `claude/derivativos/cards/DL4-PR03E2_SUPERCARD.md`. Anexos no Mac, em
+  `~/projetos/OPENCLAW/reports/fase04/DL4-PR03E2/planejador/`, com SHA-256 conferido no
+  local (patch `64c784a8bf0a…`, `verifica.sh` `559cecdd11d7…`, mutantes, medidor de telas e
+  três imagens). Visão formato 3 (`sem_cobertura_rastreada` por perna); tela com marca na
+  perna, aviso de verificação, «perda ilimitada» por extenso, «não há compra nesta
+  boleta», S-1 e T1 a T3; gabarito com a quarta foto (24 respostas); L-3, L-4 e N-6 como
+  reforço de teste. Esperado: 737 na boleta; 11.761 aprovados, 16 pulados; vermelho 14 e
+  723; 15 arquivos das sessões idênticos; 42 mutantes novos; tabela de 1.422 para 1.197 px.
+  Não muda o motor. Depois dele, DL4-PR04 (antes, Francisco responde a L2).
+- **PR #210 integrado em `073899a` (03/12/2026), GO do revisor** na cabeça `9c59ccd`. O
+  DL4-PR03E está entregue: venda declarada no motor, na visão (formato 3) e na tela.
+- **Adendo 1 ao E2 (liberado ao implementador, pré-autorizado):**
+  `claude/derivativos/cards/DL4-PR03E2_ADENDO_1.md`. Anexos no Mac, em
+  `~/projetos/OPENCLAW/reports/fase04/DL4-PR03E2/planejador/adendo1/`, com SHA conferido
+  no local (patch `4906d6017eb9…`, `verifica.sh` `51bbae02b0e7…`). B-1: o aviso de
+  verificação passa a ser decidido pelas marcas das pernas, não pelo texto das séries (uma
+  linha em `screen.py`). L-5: reforço do S18. Esperado: 737 e 11.761/16 (iguais à base);
+  vermelho 1 e 736; as quatro telas com os mesmos bytes; 7 mutantes novos.
+- **PR #211 integrado em `1a848ca` (03/12/2026), GO do revisor** na cabeça `d86ab20`.
+  **O DL4-PR03E está fechado.** Próximo: DL4-PR04, que só espera a L2 de Francisco
+  (confirmação por terminal ou por página). Recomendação do planejador: terminal.
+  Confirmar pelo celular está fora da Fase 4 (não-objetivo da blueprint).
+- **L2 decidida por Francisco em 03/12/2026: terminal.** Página e celular ficam fora.
+- **DL4-PR04 liberado em 04/12/2026** (`claude/derivativos/cards/DL4-PR04_SUPERCARD.md` no
+  projeto; anexos em `reports/fase04/DL4-PR04/planejador/`, SHA-256 conferidos no local).
+  Base `1a848ca`. Entrega `backend/derivatives/ticket/terminal.py` e
+  `scripts/derivatives_ticket_terminal.py`: `confirmar <versão> <resumo>` (o resumo não
+  inclui a versão; medido), `alterar`, `avancar`, `sair`, com a tela em HTML regravada a
+  cada estado. Não muda o motor, a visão nem o gabarito; `screen.py` ganha três funções
+  públicas sem mudar os bytes das quatro telas. Esperado: boleta 757; arquitetura 138;
+  portão 11.783/16; vermelho 20 e 737 (com esqueleto, `DL4-PR04_VERMELHO.patch`); sete
+  sessões idênticas; 62 mutantes novos e os 49 de tela reaplicados.
+- **Decisão do planejador no DL4-PR04 (vetável por Francisco), P1:** o terminal é o
+  segundo emissor de decisão humana em `scripts/`, só `Action.EXECUTE`, num único ponto;
+  `backend/` continua sem emitir. Muda dois testes de `test_ticket_boundaries.py` e cria um.
+  Demais escolhas (P2 a P7) e observações (O-1 a O-3) no §9 do cartão.
+- **PR #212 parado no vermelho `f453b4d` (parada legítima, 04/12/2026).** O §5 do cartão
+  dizia 188 arquivos sem erro de tipagem; o comando do `verifica.sh` dá 187. Erro do
+  planejador (evidência escrita à mão). **Adendo 1 liberado em 04/12/2026**
+  (`claude/derivativos/cards/DL4-PR04_ADENDO_1.md`; anexos `*_AD1_*` no mesmo local, SHA-256
+  conferidos lá; os anexos sem `AD1` ficam sem efeito): errata do §5; P-1 (`alterar` não
+  engole defeito do motor), P-2 (o `try` do script cobre só a abertura), P-3 (provisório
+  exclusivo), P-4 (NFD e número só com dígitos ASCII) no protótipo; P-5 e P-6 nos testes.
+  Esperado: boleta 765; arquitetura 138; portão 11.791/16; tipagem 187 arquivos; vermelho 2
+  sobre `f453b4d` com 28 e 737; 86 mutantes. Nenhuma frase do terminal muda.
+- **Regra do planejador a partir do DL4-PR04:** toda linha de evidência do cartão é colada
+  da saída de um bloco do `verifica.sh`, com o nome do bloco; o que não está num bloco não
+  entra. Antes de liberar, reler a seção de recusas contra cada `except` do protótipo.
+- **Pendência nova, sem cartão:** seis erros de `mypy --strict` em
+  `tests/unit/derivatives/ticket/test_session.py`, anteriores ao PR #212; os testes estão
+  fora do portão de tipagem.
+- **PR #212 integrado em `41eed65` (04/12/2026), GO do revisor** na cabeça `cbfa7af`.
+  **O DL4-PR04 está fechado.** Falta a prova de uso de Francisco (§10 do cartão).
+- **Adendo 2 ao DL4-PR04 liberado em 04/12/2026**, pré-autorizado, antes do acompanhamento
+  por perna (`claude/derivativos/cards/DL4-PR04_ADENDO_2.md`; anexos `*_AD2_*` no mesmo
+  local, SHA-256 conferidos lá). Base `41eed65`, PR novo. B-1/B-2: versão e quantidade com
+  até 9 dígitos (duas linhas em `terminal.py`; número com milhares de dígitos derrubava o
+  terminal). L-1: TM17 (do teclado ao motor só chega `confirm` com `EXECUTE`) e
+  `test_terminal_has_no_side_door_to_a_decision` (sem `HumanDecision` montada à mão, sem
+  método de decisão do motor no script, sem `importlib`, `sys.modules`, `globals`, `vars`,
+  `exec`). L-2: dois casos no TM8. Esperado: boleta 768; arquitetura 140; portão 11.796/16;
+  tipagem 187 arquivos; vermelho 2 e 906 (boleta mais arquitetura); 30 mutantes.
+- **Lição do planejador (relatório de `cbfa7af`):** quando o assunto é quem pode decidir, o
+  teste prende o efeito (que decisões chegam ao motor), não só a grafia da chamada.
+- **Pendência nova, sem cartão (N-3):** validade absurda no roteiro com `--passos 1` abre o
+  terminal e estoura no primeiro `confirmar`, com rastro.
+- **PR #213 integrado em `baca4f5` (04/12/2026), GO do revisor** na cabeça `5f4e7cd`.
+  DL4-PR04 fechado com os dois adendos. **A corrida da lista negra por AST acabou** (o
+  revisor achou mais 15 variantes; defesa contra implementador malicioso é a revisão). Sem
+  adendo novo.
+- **DL4-PR05 liberado em 04/12/2026** (`claude/derivativos/cards/DL4-PR05_SUPERCARD.md`;
+  anexos em `reports/fase04/DL4-PR05/planejador/`, SHA-256 conferidos no local). Base
+  `baca4f5`, PR novo. Só leitura: visão no formato 4 (`pernas[i].execucao` com assinada,
+  executada, aberta, restante e preço médio; `ordens` com o rótulo do motor), painel
+  «Execução da versão N, por perna» na tela (sem CSS novo; as quatro telas de proposta com
+  os mesmos bytes), linhas de execução no terminal, sessão oficial nova `bova_parcial`
+  (200 por 200; a venda executa 100 e o roteiro cancela o resto) e as duas regras
+  estruturais do revisor (`backend/` não importa `scripts/`; `_play` uma vez, com o roteiro
+  de `_read`). Esperado: boleta 793; arquitetura 142; portão 11.823/16; tipagem 187
+  arquivos; vermelho 30 e 763; 48 mutantes. Tetos novos: `view.py` 350, `screen.py` 340,
+  `terminal.py` 155.
+- **L8, decisão de Francisco em aberto (§9.3 do DL4-PR05): como parar no meio.** Pelo
+  teclado hoje não há como; a prova de uso do M2 pede. Opções: (a) `cancelar <ordem>`, com
+  o teclado emitindo `CANCEL_ORDER`; (b) `pausar` e `retomar`; (c) nada pelo teclado.
+  Recomendação do planejador: (a). O cartão seguinte ao DL4-PR05 espera essa resposta.
+- **Pendência nova (O-2 do DL4-PR05):** depois de parada parcial, a curva do vencimento e o
+  custo continuam os da versão assinada; a tela avisa com frase fixa, mas não mostra o
+  resultado da posição executada.
+- **PR #214 integrado em `99a880a` (05/12/2026), GO do revisor** na cabeça `de245fe`.
+  DL4-PR05 fechado. Revisor: 79 blocos, 212 mutantes mortos, quatro lacunas de teste.
+- **Adendo 1 ao DL4-PR05 liberado em 05/12/2026**, pré-autorizado, só testes
+  (`claude/derivativos/cards/DL4-PR05_ADENDO_1.md`; anexos `*_AD1_*` em
+  `reports/fase04/DL4-PR05/planejador/`, SHA-256 conferidos no local). Base `99a880a`, PR
+  novo, só `test_screen.py`: S22 (M4, título com a versão confirmada 2), S23 (M7, ordem
+  expirada com o rótulo exato), S24 (M3, série escapada no painel), S25 (M2, terminal e
+  tela com os mesmos números). Esperado: boleta 803; arquitetura 142; portão 11.833/16; 11
+  mutantes, dos quais cinco sobrevivem na `main` de hoje e morrem com o adendo. Para o M2
+  o planejador não achou mutante vivo; o S25 entra como igualdade direta.
+- **PR #215 integrado em `65107da` (05/12/2026), GO do revisor** na cabeça `9093170`
+  (cabeça = base + patch do planejador, byte a byte; portão 11.833/16; 8 mutantes do
+  revisor, 8 derrubados). **DL4-PR05 encerrado.** O revisor retirou o achado M2 e a sugestão
+  de veto: tela e terminal usam o mesmo `num`; o §6 do Adendo 1 do DL4-PR04 é sobre a
+  entrada digitada. O revisor não rodou o `verifica.sh` do adendo (Mac fora do ar).
+- **L8 decidida por Francisco em 05/12/2026: (a) e (b), com sentido próprio.** (a)
+  cancelar: encerra o que está aberto e libera a tela e as reservas. (b) «pausar», nas
+  palavras dele: a boleta fica aguardando um critério (preço, spread, cotação) e ele recebe
+  um aviso quando o critério é atingido. **Leitura do planejador, a confirmar com ele:**
+  a (a) é o próximo cartão do M2 (`cancelar <ordem>` pelo teclado, decisão `CANCEL_ORDER`
+  presa à ordem; conferido no motor em `65107da`: o cancelamento confirmado libera a
+  reserva da ordem). A (b) como ele descreve **não é** o `pause`/`resume` do motor (pausa
+  sem critério, retomada por decisão, sem aviso): é o gatilho do M3 («avisa e prepara, não
+  opera»), que o motor já tem como `ARMED`/`TRIGGERED`. Fica no M3, não entra no M2. O Lab
+  não estima margem; o que o cancelamento libera são as reservas do simulador.
+- **Confirmado por Francisco em 05/12/2026:** a espera por critério com aviso fica no M3 e
+  **vale só antes de enviar, para a operação inteira**. Com uma perna já comprada ou
+  vendida, a outra é feita sem pausa: nada de espera por critério no meio da execução.
+  Não há regra nova de motor a pedir por isso. Ordem combinada: prova de uso do terminal
+  (em andamento, passo a passo no chat do planejador), depois o supercartão do
+  `cancelar <ordem>`.
+- **Prova de uso do terminal feita por Francisco em 05/12/2026** (roteiro do §10 do
+  DL4-PR04, `main` `65107da`, passo a passo no chat do planejador). Aceita: a confirmação
+  antiga foi recusada à vista nas duas formas («resumo divergente» e «versão divergente»),
+  a versão 3 confirmou e a boleta concluiu. Ressalva: a saída do terminal do último passo
+  não foi colada; o estado final veio da captura da tela. **Achado F-1:** a tela não se
+  atualiza sozinha; ele esqueceu de recarregar e a tela ao lado dizia «versão 2 · Pode
+  confirmar» com a versão 3 em execução. Cartão próprio, pequeno, depois do DL4-PR06.
+- **DL4-PR06 liberado em 05/12/2026** (`claude/derivativos/cards/DL4-PR06_SUPERCARD.md`;
+  anexos em `reports/fase04/DL4-PR06/planejador/`, SHA-256 conferidos no local). Base
+  `65107da`, PR novo. `cancelar <ordem>` pelo teclado: decisão `CANCEL_ORDER` presa à
+  ordem, segundo ponto de emissão no script; o terminal diz o desfecho («Cancelamento
+  confirmado» ou «não valeu: ela está «…»»). Afrouxa às claras três testes «só `EXECUTE`».
+  Medido: cancelar é pedido; se a ordem executa antes, a execução vale (cancelar a compra
+  viva da `bova_calmo` deixa compra executada 100 e venda nunca enviada). Esperado: boleta
+  811; arquitetura 142; portão 11.841/16; tipagem 187 arquivos; vermelho 21 e 790; 32
+  mutantes. Tetos: `terminal.py` 185, script 110. Fora: `pausar`/`retomar`, espera por
+  critério (M3), atualização da tela (F-1).
+- **PR #216 integrado em `1d63fd5` (05/12/2026), GO do revisor** na cabeça `0733e39`
+  (`claude/derivativos/RELATORIO_REVISOR_DL4-PR06_0733e39.md`). DL4-PR06 encerrado, salvo o
+  adendo de testes abaixo. Na `main`: boleta 811; arquitetura 142; portão 11.841/16; tipagem
+  187 arquivos.
+- **Adendo 1 ao DL4-PR06 liberado em 06/12/2026, só testes**
+  (`claude/derivativos/cards/DL4-PR06_ADENDO_1.md`; anexos em
+  `reports/fase04/DL4-PR06/planejador/`, SHA-256 conferidos no local). Base `1d63fd5`, PR
+  novo. Só `test_terminal.py`: TM24 a TM28 (seis testes). A1: recusa do simulador com a
+  ordem aberta e com a ordem parcial, e fechamento com o pedido em voo, dizem «não valeu»
+  com o rótulo certo. A2: o número da decisão anda mesmo na recusa do motor. A3: dois
+  cancelamentos em voo, cada frase no evento dela. Sem fita nova: os testes alteram cópia em
+  memória das fitas oficiais. Esperado: boleta 817; terminal 46; portão 11.847/16;
+  arquitetura 142; tipagem 187; 14 mutantes, vivos na `main` e derrubados com o adendo (o
+  `verifica.sh` roda os mutantes, bloco G).
+- **Medido no adendo, sem mudança:** a trava nunca tem duas ordens vivas (a venda só sai
+  com a compra inteira; cancelamento aceito encerra os envios). Depois de cancelamento
+  recusado pelo simulador, se a compra executa mais tarde a venda não é enviada: «Parada ·
+  montagem parcial». Mesma regra do motor que o TM20 fixa para a corrida perdida.
+- **Decisão em aberto para Francisco (trazida pelo revisor do DL4-PR06):** ordem em estado
+  incerto com cancelamento em voo seria dita «não valeu» e sairia da lista (§3.2 do cartão;
+  inalcançável hoje). Manter, ou trocar por «desfecho incerto» mantendo o pedido na lista.
+  Recomendação do planejador: trocar, no cartão que primeiro tornar o caso alcançável.
+- **PR #217 integrado em `7f179aa` (06/12/2026), GO do revisor** na cabeça `f7cae96`
+  (`claude/derivativos/RELATORIO_REVISOR_DL4-PR06_AD1_f7cae96.md`). DL4-PR06 encerrado com o
+  adendo. Na `main`: boleta 817; arquitetura 142; portão 11.847/16; tipagem 187 arquivos.
+  Defeito no verificador do planejador: o bloco de tipagem de `test_terminal.py` dava `=1`
+  no ambiente do revisor (seguia o `import` de `test_session.py`, com 6 erros antigos); no
+  do planejador dava `=0`, mesmas versões, causa não descoberta.
+- **DL4-MC01 liberado em 06/12/2026, só testes, um commit**
+  (`claude/derivativos/cards/DL4-MC01_MINICARTAO.md`; anexos em
+  `reports/fase04/DL4-MC01/planejador/`, SHA-256 conferidos no local). Base `7f179aa`. Zera
+  os 6 erros de tipagem de `test_session.py` com anotações (`Any`), sem `cast` nem
+  `type: ignore`; mesmas 57 afirmações e 29 testes. Com isso `test_session`, `test_view`,
+  `test_screen`, `test_terminal` e `test_bova_sessions` ficam limpos em modo estrito. Fora:
+  os outros 147 erros de tipagem em sete arquivos de teste da boleta (ninguém os importa).
+- **Regra dos verificadores do planejador:** tipagem sempre a frio
+  (`--cache-dir=/dev/null`); bloco de tipagem sobre teste só se o arquivo e o que ele
+  importa de `tests/` estiverem limpos na base; número em bloco só depois de medido.
+- **PR #218 integrado em `f37eede` (06/12/2026), GO do revisor** na cabeça `be838c2`
+  (`claude/derivativos/RELATORIO_REVISOR_DL4-MC01_be838c2.md`). DL4-MC01 encerrado; os 23
+  blocos deram zero no ambiente do revisor. Nenhum cartão liberado na fila.
+- **Frente Mesa aberta por Francisco em 06/12/2026** (interface no fluxo de operação do
+  tastytrade, identidade visual do QUIMERA; blueprint em
+  `claude/derivativos/MESA_BLUEPRINT_2026-12-06.md`). Decisões dele: **D-A sim** (abre agora,
+  antes de fechar o M2; o aviso de tela desatualizada do F-1 vira critério de aceite do
+  MESA-03; o visor de recibo passa ao MESA-05). **D-B sim** (revê a L2: ações pela página no
+  simulador D0; servidor de biblioteca padrão, só `127.0.0.1`, replay e dado sintético;
+  primeiro leitura, depois ações; mesmo caminho de decisão e validação do terminal). **D-C
+  sim** (clique no bid prepara venda, no ask prepara compra, só montam rascunho; revisão
+  explícita com pernas, quantidades, preços-limite, custo ou crédito, risco, versão e resumo;
+  a confirmação vale para a proposta revisada; mudou, nova revisão; cancelar é ação explícita
+  que identifica a ordem). Pedido para o MESA-03: prova de uso com a atualização
+  interrompida, distinguindo «a tela parou de atualizar» de «a cotação desta perna está
+  antiga», preservando a regra da cotação antiga.
+- **MESA-00: minuta do ADR-0029 entregue a Francisco em 07/12/2026**
+  (`claude/derivativos/cards/ADR-0029_MINUTA_2026-12-06.md`; no Mac,
+  `reports/fase04/MESA-00/planejador/`). Aguarda o commit de autoria dele em
+  `docs/ADR/ADR-0029-mesa-d0-pagina-local.md`. MESA-03 em diante dependem dele.
+- **MESA-01 liberado em 07/12/2026** (`claude/derivativos/cards/MESA-01_SUPERCARD.md`;
+  anexos em `reports/fase04/MESA-01/planejador/`, SHA-256 conferidos no local). Base
+  `f37eede`. Cadeia espelhada de BOVA11, só leitura, página estática; não depende do
+  ADR-0029. Pacote novo `backend/derivatives/desk/` (visão e tela) e
+  `scripts/derivatives_desk_chain.py`. A visão consome a cadeia sintética publicada
+  (`quimera-derivatives-chain-v1`, `DEMO_TEST_DATA`) e recusa qualquer outra. Afrouxamento
+  às claras: uma aresta nova em `DEMO_EDGES` (script → CLI). Esperado: Mesa 74; arquitetura
+  150; boleta 817; portão 11.929/16; tipagem do portão 191 arquivos (o comando passa a
+  incluir o script novo); 66 mutantes derrubados; `verifica.sh` com 46 blocos (11 no
+  vermelho). Prova de uso: seis perguntas no §9 do cartão.
+- **PR #220 integrado em `0e8cbc9` (07/12/2026), GO do revisor** na cabeça `97f4714`
+  (`claude/derivativos/RELATORIO_REVISOR_MESA-01_97f4714.md`). Na `main`: Mesa 74;
+  arquitetura 150; boleta 817; portão 11.929/16; tipagem 191. Achado N-1 (obrigatório antes
+  do MESA-03): a tela da cadeia importava `ticket.screen` e, por tabela, carregava motor e
+  portão; o §3.3 do cartão contradizia o §3.5. Lacunas baixas L-1 a L-3 e cabeçalho que
+  quebra. Pendente de Francisco: prova de uso do §9 (6/6) e o ADR-0029 (PR #219).
+- **Adendo 1 ao MESA-01 liberado em 07/12/2026**
+  (`claude/derivativos/cards/MESA-01_ADENDO_1.md`; anexos na mesma pasta do cartão, SHA-256
+  conferidos no local). Base `0e8cbc9`, PR novo. `num`, `ABSENT` e `STYLE_LABELS_PT` vão
+  para `backend/derivatives/format_pt.py` (folha, só `decimal`); a tela da boleta só troca
+  importações (oito telas fixadas intactas). Fronteira transitiva testada em processo
+  separado: os módulos da cadeia carregam cinco módulos do projeto, nenhum da boleta. Script:
+  `except (ChainViewRefusal, OSError)`; defeito interno sobe com rastro (vetável). Cabeçalho:
+  rótulo e valor num bloco que não se parte (vetável). Testes de L-1 a L-3. Esperado: Mesa
+  114; arquitetura 153; boleta 817; portão 11.972/16; tipagem 192; mutantes 26 do adendo e
+  65 dos 66 do cartão (o 66 não se aplica mais); `verifica.sh` com 53 blocos (11 no
+  vermelho). Fora: página em 390 px (celular está fora da frente) e validação estrita
+  (MESA-03, com o esquema JSON).
+- **PR #221 integrado em `9d37816` (07/12/2026), GO do revisor** na cabeça `5bf4bad`
+  (`claude/derivativos/RELATORIO_REVISOR_MESA-01_AD1_5bf4bad.md`). N-1 fechado. Na `main`:
+  Mesa 114; arquitetura 153; boleta 817; portão 11.972/16; tipagem 192. Pedidos do revisor
+  para o MESA-02: fronteira por execução; dizer com teste quais módulos da Mesa podem
+  carregar o motor para ler e que nenhum emite decisão; estreitar o `except OSError`.
+- **MESA-02 dividido pelo planejador em 02A (sessão) e 02B (página única).**
+- **MESA-02A liberado em 07/12/2026** (`claude/derivativos/cards/MESA-02A_SUPERCARD.md`;
+  anexos em `reports/fase04/MESA-02A/planejador/`, SHA-256 conferidos no local). Base
+  `9d37816`. Sessão oficial nova `mesa_trava` (fita e roteiro): trava de alta com as séries
+  da cadeia sintética, `BOVAK1500` comprada a 3,09 e `BOVAK1550` vendida a 1,05, 100 de cada,
+  pregão sintético de 05/11/2026 logo depois da foto da cadeia; os preços da fita são os da
+  cadeia do começo ao fim. Débito 204,00; teto bruto 414,00; resumo `fd1fa10e0dd4…`. Testes
+  MS1 a MS6 prendem a coerência fita × cadeia. Carona do revisor: fronteira por execução e
+  `except OSError` só na gravação. Nada em `backend/`; nenhuma fita existente muda.
+  Esperado: Mesa 120; arquitetura 154; boleta 817; portão 11.979/16; tipagem 192; 16
+  mutantes; `verifica.sh` com 45 blocos (10 no vermelho).
+- **PR #222 integrado em `8d14cad` (07/12/2026), GO do revisor, sem lacuna** na cabeça
+  `224023f` (`claude/derivativos/RELATORIO_REVISOR_MESA-02A_224023f.md`). Na `main`: Mesa
+  120; arquitetura 154; boleta 817; portão 11.979/16; tipagem 192.
+- **MESA-02B liberado em 07/12/2026** (`claude/derivativos/cards/MESA-02B_SUPERCARD.md`;
+  anexos em `reports/fase04/MESA-02B/planejador/`, SHA-256 conferidos no local). Base
+  `8d14cad`. Página única estática: aviso, dois atalhos, cadeia com as pernas da boleta
+  marcadas (compra marca o ask, venda marca o bid) e a boleta embaixo, que é o mesmo miolo
+  da tela da boleta. Novos: `backend/derivatives/desk/page.py` e
+  `scripts/derivatives_desk_page.py`. `ticket/screen.py` passa a expor `ticket_body` e
+  `TICKET_STYLE` sem mudar byte de tela da boleta; `desk/chain_screen.py` expõe tabela, itens
+  e folha com escopo (teto sobe para 190). A página estática da cadeia ganha três regras de
+  CSS. Quem carrega o motor para ler: só `desk/page.py`; ninguém na Mesa emite decisão.
+  Recusa boleta de outro ativo ou vencimento. Segunda aresta em `DEMO_EDGES` (script da
+  página → CLI). Esperado: Mesa 133; arquitetura 158; boleta 817; portão 11.996/16; tipagem
+  do portão 194 arquivos (o comando passa a incluir o script da página); 30 mutantes;
+  `verifica.sh` com 52 blocos (11 no vermelho). Prova de uso: seis perguntas no §9.
+- **PR #223 integrado em `381e7bb` (07/12/2026), GO do revisor, sem bloqueante** na cabeça
+  `3ffd85e` (`claude/derivativos/RELATORIO_REVISOR_MESA-02B_3ffd85e.md`). Na `main`: Mesa
+  133; arquitetura 158; boleta 817; portão 11.996/16; tipagem 194. Três lacunas de teste
+  pedidas em adendo antes do MESA-03.
+- **Adendo 1 ao MESA-02B liberado em 07/12/2026**
+  (`claude/derivativos/cards/MESA-02B_ADENDO_1.md`; anexos em
+  `reports/fase04/MESA-02B/planejador/`, SHA-256 conferidos no local). Base `381e7bb`.
+  L-1: nos scripts da página da Mesa e da tela da boleta, o `try … except KeyError` passa a
+  envolver só a pergunta `session.engine(boleta)`; defeito de dentro da visão sobe com
+  rastro (erro meu no protótipo do MESA-02B, contra o §2.5 do cartão). L-2: teste com perna
+  de put. L-3: escapes da página. Nenhuma página muda byte. Mudam quatro arquivos (dois
+  scripts, dois de teste). Esperado: Mesa 148; arquitetura 158; boleta 818; portão
+  12.012/16; tipagem 194; 20 mutantes (os seis do revisor incluídos); `verifica.sh` com 50
+  blocos (10 no vermelho). Vetável por Francisco: a mudança no script da tela da boleta.
+- **PR #224 integrado em `798404a` (07/12/2026), GO do revisor, sem bloqueante e sem adendo
+  2** na cabeça `2342fae` (`claude/derivativos/RELATORIO_REVISOR_MESA-02B_AD1_2342fae.md`).
+  Na `main`: Mesa 148; arquitetura 158; boleta 818; portão 12.012/16; tipagem 194.
+- **Para os testes do MESA-03 (lacunas baixas do revisor do Adendo 1):** L-a, escape do
+  texto da perna em `chain_screen._series` sem teste (rótulo do lado hostil); L-b, PG12,
+  PG12b e S10c não exigem log vazio (um `except Exception` que registra «… não gerada» e
+  relança sobrevive). Ao mexer no PG13: a put `BOVAW1450` está com strike e preços da perna
+  de call original.
+- **Para o MESA-03 (notas do revisor do MESA-02B):** a página liga perna e cadeia só pelo
+  nome da série, sem conferir tipo nem strike; série inexistente aparece como «fora dos
+  strikes». Resolver quando cadeia e boleta vierem do mesmo servidor.
+- **ADR-0029 integrado em `260ec52` (PR #219, 07/12/2026).** Três requisitos de Francisco
+  para os próximos cartões: (1) dizer que só o D0 simulado deixa de ser restrito ao
+  terminal; (2) preservar todos os alertas e limites na confirmação da boleta; (3) testar
+  ações simultâneas e impedir confirmações duplicadas. O 1 vale para todo cartão; o 2 e o 3
+  são do MESA-04.
+- **MESA-03 liberado em 07/12/2026** (`claude/derivativos/cards/MESA-03_SUPERCARD.md`;
+  anexos em `reports/fase04/MESA-03/planejador/`, SHA-256 conferidos no local). Base
+  `260ec52`. O terminal continua decidindo; a página local só lê. Novos:
+  `backend/derivatives/desk/board.py` (quadro: último miolo publicado e documento vivo),
+  `backend/derivatives/desk/server.py` (biblioteca padrão, só `127.0.0.1`, só `GET`, confere
+  `Host`, `Origin` e `Sec-Fetch-Site`), `scripts/derivatives_desk_server.py` (`--porta`
+  obrigatória) e a sessão oficial `mesa_antiga` (uma perna passa do limite de idade e se
+  renova). A página nasce «TELA PARADA» e só fica «Ao vivo» enquanto o servidor responde
+  (3 s); cotação antiga continua na linha da perna. Primeira página com JavaScript (11
+  linhas, com resumo na política de conteúdo). O terminal ganha o gancho `watch`. Entram
+  L-a, L-b e a correção do PG13. Cortados, às claras e vetáveis: esquema JSON da visão e
+  validação estrita da cadeia. Esperado: Mesa 216; arquitetura 164; boleta 819; portão
+  12.087/16; tipagem do portão 197 arquivos (o comando passa a incluir o script do
+  servidor); 55 mutantes; `verifica.sh` com 67 blocos (15 no vermelho; um a menos sem
+  `NAVEGADOR=`). Prova de uso: seis perguntas no §10.
+- **MESA-03: NO-GO do revisor na cabeça `9530eb6` do PR #225 (07/12/2026), com dois
+  bloqueantes de gravidade baixa** (`claude/derivativos/RELATORIO_REVISOR_MESA-03_9530eb6.md`).
+  B-1: método desconhecido recebia 501 da biblioteca padrão, sem passar por `answer` e sem
+  proteção. B-2: `GET //estado` dava 200. Erro do cartão: as regras só foram testadas na
+  função pura, não pelo atendente. **Adendo 1 liberado em 08/12/2026 (código na revisão 2)**
+  (`claude/derivativos/cards/MESA-03_ADENDO_1.md`), com os patches do revisor na versão 2,
+  aprovados sem ajuste: dois commits a mais no mesmo PR. A versão 1, que o planejador tinha
+  aprovado, tinha um furo achado por revisor de contexto zero: `GET /estado HTTP/0.9`, com
+  a versão escrita, devolvia o estado sem cabeçalho. Nada da versão 1 foi para o PR.
+  `server.py` vai a 108 linhas (teto 110); HTTP/0.9, em duas palavras ou escrito, é recusado
+  com 400 antes de chamar a biblioteca; SV8 muda de 501 para 405 e o teste de fronteira
+  troca a linha `do_GET = …` pelo encaminhamento por `__getattr__`, às claras. Anexos que
+  valem: `reports/fase04/MESA-03/revisao-claude/9530eb6/adendo1_v2/` (os `MESA-03_AD1_*` de
+  `planejador/` são da versão 1, superados). Esperado: Mesa 235; servidor 68; arquitetura
+  164; boleta 819; portão 12.106/16; tipagem 197; mutantes 11 do adendo e 55 do cartão;
+  `MESA-03_AD1_verifica_v3.sh` com 84 blocos (17 no vermelho). **Revisão 3 do
+  adendo (08/12): só muda a forma de executar.** O bloco colado da revisão 2 tinha três
+  falhas de shell (lista em variável vira um argumento no zsh; `| tee` esconde a falha e o
+  bloco seguiria para o commit verde e o push; `exit` colado fecha o Terminal); o
+  planejador o repassou sem rodar. Substituído por `MESA-03_AD1_roteiro.sh`
+  (`…/revisao-claude/9530eb6/adendo1_v3/`, SHA `91922168…b234ee`), chamado por uma linha
+  que confere o SHA; `MODO=confere` no Linux. Não testado no bash 3.2 do macOS. **Regra
+  para os próximos cartões:** bloco para terminal é arquivo bash chamado por uma linha,
+  ensaiado com falhas provocadas antes de entregar. O bloco G roda fora do
+  sandbox do Codex (lá o Chrome aborta com 134). Anotado, sem cartão: prazo por pedido e
+  limite de conexões; `style-src 'unsafe-inline'`; servidor subir antes de o terminal
+  validar `--tela`; separadores frouxos na linha de pedido; o 400 repetir o texto do pedido.
+- **MESA-03 Adendo 1 no Mac (08/12/2026): `STOP-G`, sem publicar.** Fora do sandbox, o
+  roteiro criou os commits locais `77c6dcb` (vermelho) e `6ccc26f` (verde) e parou com 83 de
+  84 blocos: a suíte deu 12.107 aprovados e 15 pulados, contra 12.106 e 16. Sem falha de
+  teste. Causa, do verificador do planejador: um dos 16 pulos
+  (`tests/unit/test_q18_qwen3_benchmark.py`, artefato
+  `evaluation/results/qdrant_118_qwen3_benchmark_summary.json`, ignorado pelo Git) só
+  acontece onde o arquivo falta; «16 pulados» vinha fixo desde o MESA-01. Reproduzido no
+  ensaio (arquivo criado: 12.107 e 15); a presença do arquivo no Mac é inferência.
+  **Revisão 4 do adendo:** `MESA-03_AD1_verifica_v4.sh` (bloco D por ambiente declarado,
+  cada pulo com nome; verde com 88 blocos) e `MESA-03_AD1_roteiro_v2.sh` (`MODO=retoma`:
+  não refaz commits, confere, roda o verde e publica), em
+  `reports/fase04/MESA-03/planejador/adendo1_v4/`. Ensaiado com oito falhas provocadas,
+  `retoma` e `confere` completos. **Regra para os próximos verificadores:** contagem de
+  pulados só entra em bloco com cada pulo dependente de máquina nomeado. Anotado, sem
+  cartão: `tests/unit/test_gateway1_proof_of_life.py` tem um teste de relógio (0,12 s) que
+  caiu uma vez em dez rodadas aqui.
+- **MESA-03 Adendo 1, retomada no Mac (09/12/2026): `STOP-G` de novo, 87 de 88, sem publicar.**
+  A contagem passou (12.107 e 15; o `verde.log` confirma o artefato do q18 presente). Falhou
+  `D_os_quinze_pulos_fixos_sao_dois_e2e_e_treze_smoke`: 11 pulos saíram com caminho
+  `../../../../workspace/tests/…`. Causa: bytecode do pytest gravado na árvore do Mac pelo
+  contêiner Linux (montagem `/workspace`) e reaproveitado. O `python -B` dos verificadores
+  só impede gravar; ler, ele lê. **Revisão 5 do adendo:** só troca o roteiro.
+  `MESA-03_AD1_roteiro_v3.sh` (do revisor, `…/revisao-claude/9530eb6/adendo1_v5/`, SHA
+  `da0ea7d7…0664c6`) isola o bytecode com `PYTHONPYCACHEPREFIX`, grava as somas também na
+  parada, aceita `SEM_NAVEGADOR=1` só no `confere` (87 em zero e 1 `PULADO`) e `RELATORIOS=`
+  fora do clone. Verificador v4, patches e contagens (17 e 88) não mudam. Planejador
+  reproduziu a causa e a correção e rodou o `confere` completo num clone contaminado.
+  Revisão final de contexto zero sobre a árvore `61bc4bc`: GO no código; 7 mutantes vivos são
+  lacuna de teste, com reforço pronto em `adendo1_v5/pre_mesa04/` para ser o primeiro commit
+  do MESA-04. **Regra para os próximos verificadores:** exportar `PYTHONPYCACHEPREFIX` para
+  a pasta de logs e não casar caminho de arquivo em linha de pulo sem isso.
+- **PR #225 integrado em `94070f6` (09/12/2026): MESA-03 e Adendo 1 na `main`** (árvore
+  `61bc4bc`). Próximo: MESA-04, em dois PRs.
+- **MESA-04: decisões do planejador sobre o pré-cartão do revisor (09/12/2026)**, em
+  `claude/derivativos/cards/MESA-04_DECISOES_PLANEJADOR_2026-12-09.md`. Adotado: fila única
+  com executor único (sondada com o `Terminal` sem mudança), `POST /acao` com segredo em
+  cabeçalho, `Origin` obrigatório e marca do quadro. Achado ao conferir o código: o `montar`
+  exige a série na posição da conta e na fita, e as sessões de hoje só têm as duas da boleta.
+  Faltava no pré-cartão a revisão em dois passos antes de confirmar (D-C, item 6 do
+  ADR-0029). **Recorte: MESA-04A** (a página pede `alterar`, `confirmar`, `cancelar`,
+  `avancar`; não toca `ticket/`; foco preservado; revisão em dois passos) **e MESA-04B**
+  (`montar`, `edit_many`, sessão nova com mais séries). Vetável: o recorte, `avancar` pela
+  página, `viewport` fora. Os supercartões saem em chat novo.
+- **Reforço de testes do revisor conferido pelo planejador (D13):** o patch
+  `MESA-04_PRE_testes_servidor.patch` (`2dd6e9fe…e1c0f1`) aplica limpo em `94070f6`; servidor
+  73; 7 de 7 mutantes derrubados com ele, 7 de 7 vivos sem ele, controle inválido nos dois
+  (Linux aarch64, Python 3.12.16). É o primeiro commit do MESA-04A.
+- **MESA-04A liberado em 09/12/2026** (`claude/derivativos/cards/MESA-04A_SUPERCARD.md`;
+  anexos em `reports/fase04/MESA-04A/planejador/`, SHA-256 conferidos no local). Base
+  `94070f6`; ramo `feat/mesa-04a-pagina-pede-acoes`; três commits (reforço, vermelho, verde).
+  Novos: `backend/derivatives/desk/turns.py` (fila única: teclado e página, um executor; marca
+  conferida na vez do pedido; prazo de 5 s só na fila) e `backend/derivatives/desk/actions.py`
+  (botões que pedem linhas e revisão em dois passos). `desk/server.py` ganha `POST /acao`
+  (segredo da partida, `Origin` obrigatório, `Sec-Fetch-Site`, marca, corpo de uma linha
+  ≤ 512, verbos `alterar`, `confirmar`, `cancelar`, `avancar`); `desk/board.py` ganha o
+  segredo numa `meta`, a entrada fora do miolo, o aviso de congelada e a devolução do foco.
+  Frase nova: «A tela estava desatualizada; revise de novo. Nada foi enviado ao motor.»
+  Nada em `ticket/`; nenhuma fita; zero dependência; 351 linhas novas de produção. Saídas das
+  decisões, às claras e vetáveis (§4 do cartão): fila em módulo próprio, não no script; três
+  tetos novos (quadro 150, ações 110, fila 95); revisão com formatação própria presa por
+  paridade com a boleta; página relê o estado depois de cada resposta; publicar só depois
+  do verde. Esperado: Mesa 463; quadro 14; servidor 190; fila 12; ações 53; script 43;
+  arquitetura 168; fronteiras 26; boleta 819; portão 12.338/16 (12.339/15 com o artefato do
+  q18); tipagem 199; 174 mutantes e um controle; `MESA-04A_verifica.sh` com 112 blocos (20
+  no vermelho; 111 e 1 `PULADO` sem navegador). Entrega por `MESA-04A_roteiro.sh`
+  (`3ff1d750…f38c63b`), ensaiado com falhas provocadas. Prova de navegador do planejador:
+  38 de 38 no Chrome 158 sem interface. Prova de uso: seis perguntas no §10. Não conferido
+  pelo planejador: Mac nativo, Chrome no macOS, `tests/integration`.
+- **Regra para os próximos cartões:** linha de execução criada por teste não pode segurar o
+  processo quando o teste falha (um mutante ficou em TEMPO por isso); contagem de blocos do
+  verificador vai no roteiro, medida, nunca calculada.
+- **Para o MESA-04B:** trocar em `ticket/screen.py` a frase «Tela gerada do replay. Não envia,
+  não altera e não cancela ordem.», que ficou velha na Mesa; `montar` entra na lista de verbos
+  do servidor; a página confere tipo e strike da perna contra a cadeia (nota 4 do MESA-02B).
+- **Anotado, sem cartão:** eco `[página]` sai colado no `boleta>`; rajada de pedidos da
+  própria página; processo local que lê o `GET /` está fora do modelo de ameaça do ADR-0029.
+- **Decisão de Francisco em 09/12/2026 (texto dele):** «Canal simulado é permitido para a
+  agente Helena. Ela teria acesso às cotações “criadas” e depois da integração teria acesso
+  as cotações e dados do OpLab.» Isso revê a regra de 05/11/2026 de que agente consumidor
+  não tem a ferramenta de demonstração (ADR-0023, decisão 6). **Marco futuro, sem cartão e
+  sem frente aberta:** `claude/derivativos/FUTURO_AGENTES_LABORATORIO_2026-12-09.md`
+  (projeto; cópia em `reports/fase04/agentes/`). Três degraus: **AG-0** adendo ao ADR-0023
+  com commit de autoria de Francisco (minuta no §10 do documento); **AG-1** Helena simulada
+  em leitura, zero código de motor, prova de uso de seis perguntas com gabarito da própria
+  ferramenta; **AG-2** Helena com OpLab em leitura, que é o M4 (D1 do ADR-0024, estados B e
+  C). Medido pelo planejador em `94070f6` com cliente MCP de verdade (Linux x86_64): contexto
+  `prod` lista só `derivatives_health` e `derivatives_chain`, e a cadeia responde
+  `LIVE_NOT_ACTIVATED`; contexto `test` acrescenta `derivatives_chain_demo`, com 100 linhas
+  rotuladas `DEMO_TEST_DATA`, `test`, `synthetic`, foto fixa de 05/11/2026. O MCP não importa
+  `ticket/` nem `desk/`, e eles não o importam. **Continua valendo:** a ferramenta produtiva
+  não aceita fixture; falha real não cai em fixture; rótulo e prompt não são a barreira; a
+  Mesa não vira ferramenta de agente (ADR-0029). **Barreira que sobra:** uma sessão de agente
+  liga num canal só, simulado ou produtivo. **Pesquisa:** o servidor só é alcançado por
+  cliente que rode no Mac (ChatGPT de mesa ou Codex por URL; Claude de mesa só por STDIO; web
+  e celular não, sem túnel). A documentação da OpLab diz que os dados não podem ser
+  distribuídos sem autorização: perguntar por escrito, junto com o A1.8, se cotação real pode
+  ir a assistente de IA de terceiros. **Em aberto, de Francisco:** se o Armand entra (a
+  decisão nomeia só a Helena); em que cliente a Helena roda; Helena remota ou só local com
+  dado real; se o simulado sai do perfil produtivo na promoção ao estado C. **Ordem
+  recomendada pelo planejador (vetável):** MESA-04B → MESA-05 → AG-0 e AG-1 → M3 → M4 → AG-2;
+  fora o AG-0, nada disso abre antes do MESA-05.
+- **Segunda leva de 09/12/2026 (instrução de Francisco, texto dele):** «Escreva essas
+  sugestões abaixo junto com as anteriores e vamos adotando cada fase da MESA05 B e se
+  nescessario a MESA05C para integrar tudo.» Registro no §12 de
+  `claude/derivativos/FUTURO_AGENTES_LABORATORIO_2026-12-09.md`. Vieram de uma revisão
+  independente do MESA-04A, feita fora do chat do planejador; o parecer completo está numa
+  conversa privada de Francisco e o planejador não o leu. **Nenhum código nem PR mudou; o
+  MESA-04A segue liberado como está.** Os dois ajustes, conferidos pelo planejador no
+  protótipo (árvore verde `447ca29`): **(1)** depois de reiniciar o servidor, a aba volta a
+  «Ao vivo» com o segredo antigo na `meta`, os botões religam e cada clique leva 403 («A
+  página recusou o pedido (código 403). Nada foi feito.»), sem pedir recarga — procede; é
+  defeito de uso, não de segurança (a barreira recusa e nada chega ao motor). Desenho
+  proposto: estado «autorização vencida» com a frase «O servidor foi reiniciado. Recarregue a
+  página para continuar. Nada foi feito.», botões desligados até a recarga, de preferência
+  percebido pela troca do nome da partida na marca (DS7), antes do clique. **(2)** a paridade
+  entre teclado e página (DS8) compara frases e o `kind` dos eventos, não o recibo inteiro —
+  procede; é lacuna de teste, sem defeito conhecido. Desenho proposto: comparar o recibo
+  evento por evento e campo por campo; só testes. **Fases:** MESA-05 sem mudança;
+  **MESA-05B** = ajuste 1, ajuste 2, AG-0 e AG-1 (Helena simulada em leitura); **MESA-05C**,
+  só se precisar, para o que sobrar com necessidade demonstrada (entrada STDIO para o Claude
+  de mesa, Armand, ferramenta de risco de estrutura no MCP). O AG-2 continua sendo o M4.
+  **Leitura do nome:** a fila não tinha MESA-05B; o planejador leu como fases novas depois
+  do MESA-05 (se era MESA-04B e MESA-04C, uma linha de Francisco corrige). **Ressalva do
+  planejador (vetável):** os ajustes 1 e 2 mexem nos arquivos que o MESA-04B vai abrir e
+  caberiam lá por menos custo. **Aviso a Francisco e ao implementador, até a correção:
+  reiniciou o servidor da Mesa, recarregue a aba (Cmd+R) antes de clicar.** Observação do
+  revisor, sem virar decisão: a separação dos cálculos em Python prepararia uma migração
+  para React e TypeScript; essa migração continua sem autorização (ADR-0029) e sem cartão.
+- **Adendo 1 ao MESA-04A liberado em 09/12/2026**
+  (`claude/derivativos/cards/MESA-04A_ADENDO_1.md`; anexos em
+  `reports/fase04/MESA-04A/planejador/adendo1/`, SHA-256 conferidos no local). Pedido de
+  Francisco: um cartão específico do planejador para o implementador continuar (o revisor
+  tinha mandado seguir o roteiro e deixar os achados para a revisão final; quem escreve cartão é
+  o planejador). **O implementador ainda não começou** (sem ramo e sem PR em 09/12).
+  **«Fase 05» não existe:** MESA-04A é Fase 4, frente Mesa; MESA-05, 05B e 05C são nomes de
+  cartões futuros da mesma frente. **O que fazer:** Parte 1, o `MESA-04A_roteiro.sh` do cartão,
+  sem mudança; Parte 2, o `MESA-04A_AD1_roteiro.sh` (`ca85316a…edad5d`), que exige a cabeça do
+  cartão, acrescenta dois commits ao mesmo ramo (vermelho e verde do adendo), verifica e publica
+  só para a frente; no Linux, só a linha do adendo (`MODO=confere`). **O que entra:** só
+  `backend/derivatives/desk/board.py` na produção (147 → 160 linhas, teto novo 165; 20 linhas
+  entram, 7 saem). Terceiro estado da página: «PÁGINA VENCIDA · o servidor foi reiniciado e esta
+  página ficou com a autorização antiga. Recarregue a página para continuar. Os botões desta
+  página estão desligados.» A página guarda o nome da partida (o que vem antes do último ponto
+  da marca) e vence quando chega estado de outra partida, antes de mostrar o miolo dele; um 403
+  no pedido também vence, com a frase «Autorização recusada (código 403): esta página não é da
+  partida atual do servidor. Recarregue a página. Nada foi feito.». Vencida, não religa, não
+  pergunta o estado e não pede; só recarregar resolve, e ela não recarrega sozinha. Testes:
+  BD15, BD16, BD17 e DS18 novos; BD1, BD10, BD12 e BD14 com o texto novo do script; DS8 passa a
+  comparar o recibo da boleta e o de fatos inteiros nos três caminhos. **Medido pelo
+  planejador:** vermelho 7 falham e 1.447 passam; Mesa 467; quadro 17; script 44; portão
+  12.342/16 (12.343/15 com o artefato do q18); tipagem 199; árvore final `4bd8d38`; 67 mutantes
+  do quadro (40 do cartão e 27 novos) e um controle, mais os outros 134 do cartão rodados de
+  novo na árvore final, todos derrubados; `MESA-04A_AD1_verifica.sh` com 91 blocos (20 no
+  vermelho; 75 e 3 `PULADO` no modo rápido sem navegador). Prova de navegador do planejador
+  (Chrome 158, servidor reiniciado na mesma porta): 22 de 22 com o adendo; 12 de 22 falham na
+  árvore do cartão sem ele; 24 dos 27 mutantes novos são pegos pelo navegador. Roteiro ensaiado
+  inteiro e com 15 falhas provocadas. No Linux aarch64 do Mac os patches dão as mesmas árvores
+  e Mesa mais fronteiras passam (493). **O ajuste 2 não achou defeito:** os 25 casos passam sem
+  mudar produção, e não existe mutante de um ponto que o distinga, porque a página não tem
+  caminho próprio até o recibo. **Saídas, vetáveis por Francisco (§4 do adendo):** os dois
+  ajustes saem do MESA-05B e entram agora (se ele vetar, roda-se só a Parte 1); teto do quadro
+  165; a página pede a recarga em vez de recarregar sozinha; a aba vencida não mostra o miolo
+  novo; qualquer 403 vence. **Com isso o MESA-05B fica só com AG-0 e AG-1.** Prova de uso de
+  Francisco ganha a pergunta 7 (reiniciar com a aba aberta). Não conferido pelo planejador: Mac
+  nativo, Chrome no macOS, `tests/integration`, bash 3.2 e zsh, a linha do contêiner. O
+  planejador não leu o parecer completo do diagnóstico (conversa privada); se houver um
+  terceiro defeito, o implementador cola no PR.
+- **Ponto de continuidade de 10/12/2026 (MESA-04A e Adendo 1), conferido pelo planejador às
+  10:56 UTC nos arquivos do Mac e no GitHub, não só no relato.** Ramo
+  `feat/mesa-04a-pagina-pede-acoes`: local e remoto em `1d65916`, cinco commits sobre `94070f6`
+  (`097e210` reforço, `efd9ac7` vermelho, `6143808` verde do cartão, `b3da7e3` vermelho e
+  `1d65916` verde do adendo), árvore `4bd8d38`, a esperada. Árvore de trabalho limpa.
+  **Parte 1 (Mac arm64, pasta `20261210T102317Z_arm64`):** vermelho 20 blocos em zero; verde
+  112 em zero, nenhum pulado, nenhum fora de zero, `FALHAS=0`; 174 mutantes derrubados e o
+  controle inválido. **Adendo 1 (Mac arm64, pasta `20261210T103731Z_adendo1_arm64`, fechada às
+  10:45 UTC):** vermelho 20 em zero; verde 91 em zero, nenhum pulado, nenhum fora de zero,
+  `FALHAS=0`, com o bloco de navegador rodado; 67 mutantes derrubados (40 herdados e 27 novos)
+  e o controle inválido; `SHA256SUMS.txt` confere com os três logs nas duas pastas. Nas duas
+  rodadas o artefato local do q18 estava presente. É a primeira evidência em Mac nativo e com
+  Chrome no macOS, que o planejador não tinha. O texto `ROTEIRO=OK` não fica em arquivo; o que
+  se vê é o efeito: remoto igual ao local e somas gravadas. Nenhum `PARE=STOP-x` relatado.
+  **Ainda falta, nesta ordem:** (1) a conferência Linux aarch64 com a linha do adendo
+  (`MODO=confere`; não há pasta `_adendo1_aarch64` em `reports/fase04/MESA-04A/implementador/`);
+  (2) o PR em rascunho com as duas saídas inteiras e os dois `mutantes.log` (não há PR para o
+  ramo); (3) a revisão final de contexto zero pelo revisor, sobre os cinco commits, com o
+  verificador do adendo (§8 e §12 do adendo); (4) a prova de uso de Francisco, agora com a
+  pergunta 7 (§9 do adendo). **Sem GO e sem pedido de integração até lá.** Pontos que o revisor
+  pediu para olhar no comportamento, todos já cobertos por teste, mutante e prova de navegador
+  do planejador: a aba vence antes de mostrar o miolo de outra partida; o 403 vence e o 400 não;
+  vencida, não pede nem por Enter e espera recarga manual; os 25 casos do DS8 dão recibos
+  iguais campo a campo na boleta e nos fatos; BD1, BD10, BD12 e BD14 não ficaram mais fracos.
+- **Fecho do MESA-04A e do Adendo 1 liberado ao implementador em 10/12/2026**
+  (`claude/derivativos/cards/MESA-04A_FECHO_PROMPT_IMPLEMENTADOR.md`; no Mac,
+  `reports/fase04/MESA-04A/planejador/fecho/`, SHA-256 conferido no local). O prompt manda
+  **uma linha**, que confere o SHA e roda `MESA-04A_FECHO_roteiro.sh` (`e3b90623…a5c53d`). O
+  roteiro não muda código, não faz commit nem push e não integra. Etapas, todas `nome=codigo`
+  com `PARE=STOP-x`: **A** ponto de partida (ramo, cabeça `1d65916`, árvore `4bd8d38`, cinco
+  commits, remoto igual ao local, `main` no GitHub ainda em `94070f6`, SHA do roteiro do
+  adendo); **B** evidência do Mac nas duas pastas, com contagem exata e somas; **C** a linha
+  Linux do §8 do adendo dentro do contêiner `quimera-e1d-test:arm64`, com a saída inteira
+  gravada e a pasta `_adendo1_aarch64` conferida (90 blocos em zero, 1 pulado, 67 mutantes);
+  **D** corpo do PR e comentário com os três `mutantes.log`, tirados dos logs; **E** PR em
+  rascunho pelo `gh`, conferido (aberto, rascunho, `1d65916` sobre `main`), e o comentário
+  publicado uma vez só. Rodar de novo é seguro. Saídas previstas: `LINUX=<pasta>` reaproveita
+  uma conferência já feita; `SEM_PR=1` deixa os textos prontos; se o `gh` falhar, o
+  implementador abre o PR à mão com os dois arquivos gerados. **Ensaio do planejador** (Linux
+  x86_64, commits de verdade e evidência de verdade do Mac, `docker` e `gh` substituídos):
+  rodada inteira com 35 etapas em zero e `FECHO=OK`; 25 falhas e repetições provocadas, com
+  as paradas certas. **Evidência nova:** nessa rodada o roteiro do adendo conferiu a cabeça
+  publicada `1d65916` em Linux x86_64, com suíte completa e 67 mutantes: 90 blocos em zero, 1
+  pulado, `ROTEIRO=OK`; não substitui a conferência aarch64 do implementador. **Saída do que
+  estava escrito, vetável:** o adendo pedia no PR as duas saídas inteiras do terminal, que o
+  roteiro não grava; o fecho põe a lista inteira de blocos de cada log e os três
+  `mutantes.log`, e a saída de terminal entra como comentário se o implementador ainda a
+  tiver. **Não verificado:** `docker` e `gh` de verdade, Mac (bash 3.2), criação real do PR.
+  **Depois do `FECHO=OK`:** revisão final de contexto zero e integração pelo revisor; prova de
+  uso de Francisco com sete perguntas.
+- **MESA-04A e Adendo 1 integrados em 10/12/2026: PR #226, `main` = `9c15aa7`** (squash com
+  trava de SHA; pai `94070f6`; árvore `4bd8d38`, igual à cabeça `1d65916` e à do adendo).
+  Conferido pelo planejador no GitHub; relatório do revisor em
+  `claude/derivativos/RELATORIO_REVISOR_MESA-04A_MERGE_9c15aa7.md`: GO, nenhuma violação na
+  revisão de contexto zero; verificador do adendo refeito por ele (20 de 20 no vermelho, 91 de
+  91 no verde, 67 de 67 mutantes). O fecho rodou no Mac como desenhado: a primeira tentativa
+  parou cedo (pasta `20261210T113349Z_fecho` vazia) e a segunda fechou (pasta
+  `20261210T113915Z_fecho`), com a conferência Linux aarch64 no contêiner (90 blocos em zero, 1
+  pulado, `ROTEIRO=OK`, pasta `20261210T113919Z_adendo1_aarch64`) e o PR aberto pelo `gh` de
+  verdade; com isso `docker`, `gh` e o bash do Mac deixam de ser «não verificado».
+  **Aviso para o próximo roteiro:** o repositório do Mac ainda está no ramo
+  `feat/mesa-04a-pagina-pede-acoes`, em `1d65916`; antes do MESA-04B, `main` local tem de ir
+  a `9c15aa7`. **Pendente, de Francisco:** prova de uso, seis perguntas do §10 do cartão e a
+  sétima do §9 do adendo; e as provas do MESA-01, do MESA-02B e do MESA-03.
+- **Prova de uso do MESA-04A: tentativa de 10/12/2026, 11:45:56, INTERROMPIDA — ambiente (aba
+  automatizada).** Placar 0 de 8, **nenhum item contado; não é reprovação de item.** Relatório do
+  revisor: `claude/derivativos/RELATORIO_REVISOR_MESA-04A_PROVA_INTERROMPIDA_9c15aa7.md` (não é
+  defeito de código; falha do procedimento da prova, que é do planejador, e falta de pista na
+  tela). **Reproduzido pelo planejador** na árvore `4bd8d38`, com o Chrome 158: pedido que nasce
+  em outra página chega com `Sec-Fetch-Site` `same-site` ou `cross-site`, o servidor responde 403
+  sem corpo, como desenhado, e o Chrome mostra `ERR_HTTP_RESPONSE_CODE_FAILURE`. **Achado novo,
+  medido com teclado de verdade:** recarregar a aba recusada (F5, Ctrl+R) repete a recusa para
+  sempre; digitar o endereço na barra, mesmo na mesma aba, abre a Mesa. **Não verificado:** o
+  mecanismo exato do «Browser Use» naquela tentativa (falta olhar no terminal do Mac a linha
+  `pedido de fora recusado`). **Prompt v2 emitido** (R1 do revisor, aprovado):
+  `claude/derivativos/cards/MESA-04A_PROVA_DE_USO_PROMPT.md` e, no Mac,
+  `reports/fase04/MESA-04A/planejador/MESA-04A_PROVA_DE_USO_PROMPT.md` (`40a26460…116735a`).
+  Muda só o preparo: Francisco abre janela nova e **digita** o endereço; o condutor só escreve;
+  portão G0 (título e faixa «Ao vivo», `g0_http=200` num segundo terminal, nenhuma linha nova de
+  recusa); falhou, `STOP-P0`. Os sete passos e os gabaritos não mudaram. **A prova recomeça já,
+  na `9c15aa7`, sem código.**
+- **Adendo 2 ao MESA-04A liberado em 10/12/2026 — porta de entrada para pedido de fora**
+  (`claude/derivativos/cards/MESA-04A_ADENDO_2.md`; prompt do implementador em
+  `claude/derivativos/cards/MESA-04A_AD2_PROMPT_IMPLEMENTADOR.md`; anexos em
+  `reports/fase04/MESA-04A/planejador/adendo2/`, SHA-256 conferidos no local). Pedido de
+  Francisco: resolver em definitivo. **Decisão do planejador sobre o relatório:** R1 aprovado e
+  emitido; o R2 (403 com texto fixo, «depois») foi **substituído** por este adendo; a proibição
+  de afrouxar a barreira foi **mantida e presa por teste**; divirjo de «sem adendo de código», a
+  pedido dele. **O que muda:** quem pede o documento de fora (`GET /` ou `/?…`) recebe 403 **com
+  a porta**: página fixa, sem segredo, sem estado, sem script, com um link «Abrir a Mesa» para
+  `/`; o clique é pedido da própria origem (medido), que a regra de sempre aceita. O documento
+  continua não saindo para pedido de fora; `/estado`, `POST /acao` e `Host` de fora seguem 403
+  vazio; toda resposta ganha `Cross-Origin-Opener-Policy: same-origin`. Produção: só
+  `desk/server.py` (159 → 169 linhas, teto 170) e o novo `desk/door.py` (26 linhas, não importa
+  nada; teste de arquitetura prende). Não toca `backend/derivatives/ticket/`. **Base** `9c15aa7`;
+  ramo `feat/mesa-04a-ad2-porta-de-entrada`; dois commits (vermelho `aa8cb10`, verde `7b1f70c`,
+  árvores); **PR próprio, em rascunho**; integração é do revisor. **Entrega:** uma linha confere o
+  SHA e roda `MESA-04A_AD2_roteiro.sh` (**v2**, `104d7e85…ac0361`; a v1, `6dbb3dfb…9d6216`, foi
+  substituída no Mac e a linha antiga não roda mais), que retoma pelo
+  conteúdo do ramo se parar; depois, a conferência Linux no contêiner (`MODO=confere`).
+  **Evidência do planejador** (nuvem, x86_64, Python 3.12.3, Chrome 158): vermelho com 120 falhas
+  por asserção em 21 testes nomeados, 0 erros; Mesa e fronteiras 493 → 512; suíte 12.342 →
+  12.361, 16 pulados; tipagem 200 arquivos; pyright 0; 27 itens ao vivo por soquete; **108
+  mutantes derrubados** (63 do servidor herdados, com C23, C25 e C28 reescritos; 25 novos do
+  servidor; 20 da porta) e o controle INVALIDO; prova de navegador 19 de 19 na árvore final e 15
+  de 19 falhando na de hoje; roteiro com rodada inteira em `ROTEIRO=OK` (69 etapas) e 22 falhas
+  provocadas parando no STOP certo. No Mac (máquina Linux aarch64 do aplicativo): SHA dos
+  anexos, as duas árvores, 512 testes e os 27 itens ao vivo. **Não testado:** `zsh` e `bash` 3.2
+  do macOS, Chrome do macOS, o contêiner e o `gh` de verdade. **Escolhas vetáveis por Francisco
+  (§4 do cartão):** código agora, e não no MESA-04B; o cabeçalho de isolamento da janela; a porta
+  também para `/?…`; a resposta continua 403; módulo próprio. **Fora, dito às claras:** a porta
+  não é barreira contra programa que dirige o navegador (o ADR-0029 protege contra página de
+  outro site; a prova por mão humana é regra do procedimento); de dentro, `/?…` segue 404 vazio
+  (anotado, sem cartão). **Prova de uso do adendo:** uma pergunta, depois de integrado (§9).
+  **Este adendo não bloqueia a prova de uso do MESA-04A nem o MESA-04B.**
+- **Prova de uso v2 em andamento em 10/12/2026 (revisor:
+  `claude/derivativos/RELATORIO_REVISOR_MESA-04A_PROVA_V2_ANDAMENTO_9c15aa7.md`).** Bloco 1 feito
+  (`9c15aa7`); G0 e os oito itens pendentes; placar «em andamento». **Achado A1 do revisor
+  (médio), que procede e é defeito do planejador:** o roteiro v1 do Adendo 2 trocava o ramo de
+  `~/projetos/OPENCLAW` e não voltava para a `main`; a prova sobe a Mesa desse mesmo diretório.
+  Juntos, o passo 7 da prova rodaria o código do adendo sem ninguém ver, e um reinício da prova
+  trocaria os arquivos por baixo da suíte. **Decisão: as duas correções.** (1) Ordem: o
+  implementador só roda o roteiro depois que Francisco liberar (item 0 do prompt v2 do
+  implementador, `claude/derivativos/cards/MESA-04A_AD2_PROMPT_IMPLEMENTADOR.md`). (2) Causa:
+  **roteiro v2**, que trabalha numa cópia de trabalho do Git (`git worktree`, em
+  `~/projetos/OPENCLAW-mesa-04a-ad2`), não toca o diretório principal, confere isso antes de
+  publicar (`STOP-H` se mudou), não começa com uma Mesa no ar (`STOP-A`) e remove a cópia no fim.
+  O código do adendo não mudou: mesmos patches, mesmas árvores. **Evidência do planejador:**
+  rodada inteira `ROTEIRO=OK` com 73 etapas em zero; 25 falhas provocadas parando no STOP certo; em
+  30 dos 31 casos o diretório principal ficou byte a byte como estava, conferido por fora do
+  roteiro (no 31º quem mexeu foi o próprio ensaio, e o roteiro parou em `STOP-H` sem publicar); no Mac, pela máquina Linux aarch64 do aplicativo, o roteiro rodou num clone (modo
+  rápido) com o ambiente Python em modo editável apontando para outra pasta, e carregou o código
+  da cópia. Detalhe no §11 do cartão. **Conferido no Mac depois da troca do arquivo:**
+  `~/projetos/OPENCLAW` na `main`, `9c15aa7`, limpo, sem ramo do adendo (o roteiro v1 nunca
+  rodou). **A2 (baixo):** o prompt da prova não muda no meio da prova; perguntar qual chat
+  conduziu quando o RESULTADO chegar. **A3 (baixo):** conferido nas fontes do Chrome que o padrão
+  do Chrome 154 só avisa em site público; endereço local fica de fora; nada a mudar. **Regras de
+  classificação aceitas (do revisor):** em 7a, citar «TELA PARADA» junto de «PÁGINA VENCIDA»
+  confere; em 7b, a boleta volta à «versão 1» (sessão nova do replay) e confere; em 4b, o sumiço
+  de «Cautela: cotação antiga» depois do `avancar` não conta.
+- **Adendo 2: cartão de execução e fecho promovido em 11/12/2026**
+  (`claude/derivativos/cards/MESA-04A_AD2_CARD_EXECUCAO_E_FECHO.md`; no Mac, em
+  `reports/fase04/MESA-04A/planejador/adendo2/`). Origem: relatório do revisor
+  `claude/derivativos/RELATORIO_REVISOR_MESA-04A_AD2_EXECUCAO_2026-12-11.md`. **Estado conferido
+  pelo planejador em 11/12, no Mac e no GitHub:** nada do adendo rodou; `main` = `9c15aa7`, limpa;
+  nenhum ramo, cópia de trabalho, pasta de evidência ou PR do adendo. **O cartão substitui o
+  prompt v2 do implementador.** O roteiro v2 (`104d7e85…ac0361`), os patches e os mutantes **não
+  mudam**. Entra um arquivo que envolve o roteiro, `MESA-04A_AD2_executa.sh` (`344951b6…19085b`):
+  uma linha roda três passos (Mac em modo `aplica`; Linux aarch64 em modo `confere`, no
+  contêiner; fecho), cada um com **registro externo** em `~/quimera_rodadas/`, que nasce antes de
+  qualquer conferência; **aceite** conferido item a item pelo arquivo (`ACEITE_MAC=`,
+  `ACEITE_LINUX=`), inclusive por fora do roteiro; **fecho** com a mesma cabeça no GitHub, no Mac
+  e no Linux, PR aberto em rascunho, e os registros no PR, um comentário por arquivo. Rodar a
+  mesma linha de novo continua de onde parou; depois de um achado do passo 1 ela se recusa a
+  rodar o roteiro (`STOP-R2`); nos passos 2 e 3, colar de novo só repete a conferência e para
+  outra vez. **Por que arquivo e não as três linhas de `zsh` do revisor:** não havia
+  como eu testá-las (sem `zsh` na nuvem e na máquina Linux do Mac); o passo 3 delas imprimia
+  cercas de três crases dentro de texto para colar em chat; o aceite era lido por olho; e o
+  registro iria para um PR público com o caminho da pasta pessoal. O conteúdo do cartão do
+  revisor foi mantido. **Decisões sobre os achados do revisor:** R-1 (o fecho do roteiro diz
+  `ROTEIRO=OK` mesmo com nota `MUDOU` ou «mantida») procede e é defeito do planejador; sem v3
+  agora; mitigado pelo aceite e ensaiado (`STOP-R3`); a correção entra no molde do roteiro do
+  MESA-04B. R-2 (no Docker o `origin` é o repositório do Mac): mitigado pelas três cabeças. R-3
+  (Q18 ausente na cópia): o arquivo confere a variante. R-4 (`pyright` no contêiner): a evidência
+  do Adendo 1 de 10/12, na mesma imagem, tem `E_pyright_rc=0`; risco baixo. **Ordem dos merges,
+  confirmada:** Adendo 2 integrado → prova da porta (§9 do cartão do adendo) → MESA-04B sobre
+  essa `main`. O planejador monta os patches do 04B sobre a árvore `7b1f70c`; **a `main` fica
+  parada até lá: o PR #190 não é integrado antes do Adendo 2.** **Evidência do planejador:**
+  `shellcheck` limpo; `jq` e opções do `gh` conferidos; ensaio do arquivo com 13 casos e 29 rodadas, todas como esperado, 14 paradas provocadas
+  (`MESA-04A_AD2_executa_ensaio.txt`, `6c484341…9b12b8`; roteiro,
+  Git, testes da Mesa, tipos e conferência ao vivo de verdade; suíte e mutantes do log de 10/12;
+  `uname`, `docker`, `gh` e `caffeinate` substitutos). O ensaio achou três defeitos do planejador
+  no arquivo, corrigidos antes de selar (registro regravado no mesmo segundo; comentário que
+  falhava saía como `FECHO=OK`; `STOP-R4` fora da lista de ambiente). No Mac, pela máquina Linux
+  do aplicativo: SHA do arquivo entregue conferido e a linha do cartão parou em `STOP-R4`, como
+  deve fora do Mac, com o repositório intocado. **Não testado:** `zsh`, `bash` 3.2,
+  `shasum`, `caffeinate`, Docker e `gh` do Mac. **Pendente com Francisco:** o bloco literal do
+  RESULTADO v2 da prova de uso do MESA-04A (G0, oito itens, qual chat conduziu) não chegou ao
+  planejador nem ao revisor; sem ele não há placar registrado.
+- **MESA-04B: supercartão emitido em 11/12/2026**
+  (`claude/derivativos/cards/MESA-04B_SUPERCARD.md`; anexos no Mac em
+  `reports/fase04/MESA-04B/planejador/`). **Decisão de Francisco (10/12, colada no chat do
+  planejador):** adiar a execução integral do roteiro do Adendo 2 ao MESA-04A e prosseguir com
+  o MESA-04B, isolado e reversível; o Adendo 2 segue pendente, sem GO e sem dispensa, e a
+  validação dele é condição para **integrar** o 04B. Isto reverte a ordem que eu tinha
+  confirmado em 11/12 («Adendo 2 integrado → MESA-04B») e a frase «os patches do 04B sobre a
+  árvore `7b1f70c`»: **o 04B foi montado sobre a `main` `9c15aa7`**, ramo
+  `feat/mesa-04b-montar-pela-cadeia`, PR em rascunho, sem merge. **O que entra:**
+  `montar <perna> <série> <compra|venda> <preço>` no terminal e na página (a perna é a série
+  que ela tem hoje); `apply_human_edits` e `edit_many` (uma versão por pedido); sessão oficial
+  `mesa_montagem` (9 séries, 10 pares, fita igual à cadeia, teto bruto 600,00); ofertas da
+  cadeia viram botões que juntam série, lado e preço à perna escolhida; a página confere tipo
+  e strike de cada perna contra a cadeia (nota 4 do MESA-02B); `VERBS` ganha `montar`; a frase
+  velha do pé da boleta foi trocada. Produção: +102, −29 linhas em 10 arquivos; nenhum módulo
+  e nenhuma dependência nova. **Árvores:** vermelho `fea56f1`, verde `1ed983b`. **Dependência do
+  Adendo 2, medida:** três arquivos em comum (`desk/server.py`, uma linha; `test_server.py`;
+  `test_server_script.py`); a junção do protótipo com o ramo verde do adendo não tem conflito
+  e dá a árvore `b9840e6` (Mesa, boleta e fronteiras: 1.395 passam; suíte: 12.409 passam, 16
+  pulados; `server.py` com 169 linhas). **Critério de fecho da integração (§9 do cartão):**
+  Adendo 2 na `main` com GO; junção da `main` no ramo do 04B, sem rebase e sem push forçado;
+  portões na árvore juntada; prova da porta e prova de uso do 04B por Francisco; GO do revisor.
+  **Retratação do planejador:** a recomendação (a) de 10/12, «recusar limite líquido menor ou
+  igual a zero», estava errada (limite negativo é crédito mínimo; zero é líquido zero) e não
+  entra. **Decisões que ficam com Francisco:** F-1 adicionar e remover pernas (regra nova de
+  motor); F-2 teto bruto assinado não é editável (G3 da ADR-0024): uma montagem mais cara que o
+  teto fica «limites assinados»; F-3 teto para o limite líquido. **Evidência do planejador:**
+  vermelho 49 falham e 1.327 passam, sem erro de coleta, em 24 testes; verde 1.376 passam;
+  suíte 12.390 passam, 16 pulados; `mypy --strict` 199 arquivos; `pyright` 0 erros; 61
+  mutantes derrubados e controle INVALIDO; prova de navegador 18 de 18; roteiro
+  (`e3f509c5…db28c9`) e executa (`4198dff5…1b36a4`): rodada inteira de verdade do passo do Mac (`ROTEIRO=OK`, 69 de 69, `ACEITE_MAC=OK`) e 11 casos com falha provocada, 17 rodadas, todas como esperado (`MESA-04B_ensaio.txt`); o ensaio achou dois defeitos do planejador, corrigidos antes de selar. No Mac, pela máquina Linux aarch64 do aplicativo: SHA
+  dos anexos conferido; os dois patches dão as mesmas árvores; 1.376 passam. **O roteiro do
+  04B já leva a correção do R-1** (só diz `ROTEIRO=OK` com a cópia de trabalho removida e o
+  diretório principal intocado; senão, `STOP-Z`) e para em `STOP-B` se a `main` do GitHub já
+  tiver mudado nos caminhos do cartão. **Não testado:** macOS, `zsh`, Docker e `gh` de
+  verdade. **O cartão de execução do Adendo 2 continua valendo** para quando Francisco
+  liberar; os dois roteiros não rodam ao mesmo tempo no Mac.
+- **MESA-04B, Adendo 1 emitido em 11/12/2026**
+  (`claude/derivativos/cards/MESA-04B_ADENDO_1.md`; anexos no Mac em
+  `reports/fase04/MESA-04B/planejador/adendo1/`). **Origem:** revisão adversarial remota do
+  PR #227 (`RELATORIO_REVISOR_MESA-04B_c6f8cc8.md`): produção cumpre R1–R10, R12, R13 e
+  R15–R18; **NO-GO de integração** até este adendo. O PR #227 segue em rascunho, cabeça
+  `c6f8cc8` (árvores `fea56f1` e `1ed983b`, conferidas por mim no GitHub); os dois commits do
+  adendo **ainda não foram publicados** (quem publica é o implementador, pelo conector).
+  **Achados, todos reproduzidos pelo planejador antes de escrever:** A1 (R14) série repetida
+  na cadeia valia pela última linha (sem recusa e com `id` repetido, conforme a ordem) →
+  `DeskRefusal("série repetida na cadeia")`, teste PA11; A2 (R11 × R16) estilo dos botões de
+  oferta estava em `DESK_STYLE` e ia para a Mesa estática (+180 bytes) → `OFFER_STYLE` só no
+  script do servidor, teste PA12 (SHA das três páginas estáticas da `9c15aa7`, trocada a frase
+  do R16); A3 (processo) o roteiro v1 não retoma o ramo que só existe no GitHub (cria da base,
+  STOP-B, depois STOP-R2) → roteiro e executa **v2** trazem o ramo antes, só para a frente, e
+  nunca criam o ramo. **A4, achado do planejador no ensaio:** o PA9 (teste do cartão, já no
+  PR) tem corrida: quando é a Mesa que encerra, o script volta antes de a resposta chegar à
+  thread do teste (1 falha em 30 sob carga; 3 de 3 com a resposta atrasada 0,3 s); corrigido
+  só no teste (espera a resposta), 0 em 60. **R11 reescrito:** páginas estáticas iguais byte a
+  byte às da `9c15aa7`, salvo a frase do R16. **Árvores novas:** vermelho do adendo `f709e60`,
+  verde do adendo `fccd0c3` (4 commits sobre a `9c15aa7`). **Números:** vermelho 3 falham e
+  1.375 passam, sem erro de coleta (PA11, PA12, DS1); verde 1.378; suíte 12.392 passam, 16
+  pulados; `mypy --strict` 199 arquivos; `pyright` 0 erros; **65 mutantes** (os 61 + P9, P10,
+  P11, R5) derrubados, controle INVALIDO; `page.py` 85 de 85 linhas; navegador 20 de 20 (inclui
+  «a perna escolhida sobrevive ao avanço da fita», informação do revisor, que entra no gabarito
+  do §10). **Junção prevista com o Adendo 2, recalculada (a `b9840e6` não vale mais):** árvore
+  `fec0d29`; Mesa, boleta e fronteiras 1.397; suíte 12.411 passam, 16 pulados; `mypy` 200
+  arquivos; `pyright` 0; `server.py` 169 linhas. **Roteiro v2** (`0793847b…1d9c`) **e executa
+  v2** (`f90812f7…8692`): ensaio com 19 casos e 27 rodadas, todas como esperado, incluindo
+  «ramo só no GitHub» com e sem o adendo, local atrás, divergência, ramo inexistente e sem
+  rede; rodada inteira de verdade do passo do Mac no caso previsto (`ROTEIRO=OK`, 60 etapas e
+  2 puladas, `ACEITE_MAC=OK`). No Mac, pela máquina Linux aarch64 do aplicativo: SHA dos
+  anexos conferido; os patches dão as mesmas árvores; 3 falham / 1.378 passam; a linha nova
+  para em STOP-R4 fora do Mac. **Os anexos da v1 foram movidos, sem mudar um byte, para
+  `planejador/v1_substituida/`** (a linha do §12 do supercartão passa a responder «SHA do
+  executa difere»). **Não testado:** macOS, `zsh`, Docker e `gh` de verdade. **Ordem fixada
+  pelo revisor:** integração Adendo 2 → 04B → 05.1 → 05.2, sem PR empilhado; rodada presencial
+  única depois (executa do Adendo 2 → executa v2 do 04B → merges pelo revisor → provas
+  humanas). **Próximo cartão do planejador: MESA-05.1** (visões tipadas de Posições e Recibo,
+  sem HTML, só arquivos novos, fora de `desk/`, PR em rascunho sobre a `9c15aa7`, caminhos
+  disjuntos do Adendo 2 e do 04B nos dois sentidos); depois o 05.2, prototipado sobre a
+  árvore prevista. **Não começados.** O nome «05B» continua sendo o da fase AG-0/AG-1.
+- **MESA-04B, Adendo 1: GO remoto do revisor em 11/12/2026**
+  (`RELATORIO_REVISOR_MESA-04B_AD1_eda841f.md`). Conferido por mim no GitHub: PR #227 em
+  rascunho, cabeça `eda841f`, árvore `fccd0c3`, 4 commits sobre a `9c15aa7` (árvores `fea56f1`,
+  `1ed983b`, `f709e60`, `fccd0c3`), publicados pelo implementador. A1, A2, A3 e A4 resolvidos;
+  nenhum achado novo; junção com o Adendo 2 reproduzida pelo revisor (`fec0d29`, 1.397 passam).
+  **Sem merge.** O GO de integração continua preso ao §9 do supercartão e à rodada presencial
+  (executa v2).
+- **MESA-05.1: supercartão emitido em 11/12/2026**
+  **Onde o implementador lê (ordem de Francisco, 11/12): no computador, nunca no GitHub.** Bundle
+  OKF local do projeto, `reports/knowledge/derivativos/cards/mesa-05-1/` (cartão e os dois
+  patches; índice em `reports/knowledge/index.md`). Todo cartão e todo anexo passam a ser
+  publicados ali antes de o prompt ser entregue. O bundle que o planejador tinha posto neste
+  ramo (`docs/knowledge/`) foi retirado.
+  (`claude/derivativos/cards/MESA-05.1_SUPERCARD.md`; os dois patches na mesma pasta; anexos no
+  Mac em `reports/fase04/MESA-05.1/planejador/`). **Núcleo de leitura de Posições e Recibo**, a
+  pedido do revisor, com as sete condições dele. Ramo **novo**
+  `feat/mesa-05-1-posicoes-e-recibo` sobre a `9c15aa7`, PR próprio em rascunho, **aplicação
+  remota pelo conector** (o ramo e o PR ainda não existem; quem publica é o implementador).
+  **O que entra, só arquivos novos (6), nenhum em `desk/`:**
+  `backend/derivatives/ticket/receipt_view.py` (`receipt_view`, `receipt_rows_view`: a cadeia é
+  conferida por `load_rows`, por um caminho só; ÍNTEGRO traz todos os eventos em ordem e a
+  cabeça; ADULTERADO não mostra evento algum, só o motivo literal e a âncora pedida; diz o nome
+  dos campos que guarda sem traduzir; campo desconhecido, evento de outra boleta ou tipo errado
+  viram `ReceiptViewRefusal`); `backend/derivatives/ticket/positions_view.py` (`positions_view`:
+  por série, saldo da foto, o que a boleta executou e o saldo, em unidades; série sem saldo e sem
+  execução não tem linha; outra boleta na mesma conta ou execução fora da foto viram
+  `PositionsRefusal`); dois esquemas JSON publicados (`recibo.schema.json`,
+  `posicoes.schema.json`); dois arquivos de teste. `session`, `receipt`, `view`, motor, scripts,
+  fitas e testes de arquitetura não mudam. **Árvores:** vermelho `c8ff8e8`, verde `7ae2229`.
+  **Números:** vermelho 44 falham e 1.328 passam, sem erro de coleta, em 26 funções; verde
+  1.372; suíte 12.386 passam, 16 pulados; `mypy --strict` 201 arquivos; `pyright` 0 erros; 61
+  mutantes (R 37, Q 24) derrubados por falha de teste, controle INVALIDO. **Caminhos disjuntos**
+  dos 6 do Adendo 2 e dos 19 do 04B, provados pelo roteiro nos dois sentidos. **Junção prevista
+  sobre `fec0d29`:** árvore `a828f82`; Mesa, boleta e fronteiras 1.441; suíte 12.455 passam, 16
+  pulados; `mypy` 202 arquivos; `pyright` 0. Critério que vale para qualquer `main`: a árvore
+  juntada é a da `main` mais os 6 blobs do cartão. **Integração só depois do 04B** (o STOP-B do
+  04B vigia `ticket/`); ordem fixa Adendo 2 → 04B → 05.1 → 05.2. **Roteiro**
+  (`eab129a9…f7e7`) **e executa** (`45d7194b…df08`) nascem com a lição do A3: trazem o ramo do
+  GitHub só para a frente, nunca criam o ramo, provam o vermelho sempre; a `main` pode ter
+  andado (só param se ela já tiver arquivo do cartão). Ensaio: 19 casos, 27 rodadas, todas como
+  esperado; rodada inteira de verdade do passo do Mac no caso previsto (`ROTEIRO=OK`, 61 etapas e
+  1 pulada, `ACEITE_MAC=OK`). No Mac, pela máquina Linux aarch64 do aplicativo: SHA dos anexos
+  conferido; os patches dão as mesmas árvores; 44 falham / 1.372 passam; a linha presencial para
+  em STOP-R4 fora do Mac. **Achado do planejador nessa conferência, corrigido antes de emitir:**
+  linha em branco sobrando no fim de um arquivo de teste (árvores refeitas; tudo rodado de novo).
+  **Limites escritos no cartão:** sem âncora, cortar o fim ou refazer a cadeia passa (teste rv4
+  afirma); recibo só com prévias não carrega o nome da boleta; adulterado não diz onde quebrou;
+  posições de uma boleta só; sem P/L nem marcação a mercado; o arquivo de fatos externos não é
+  lido. **Vetáveis por Francisco, sem bloquear:** V-1 os 24 rótulos; V-2 adulterado mostra só o
+  motivo; V-3 recusa com outra boleta na conta. **Não testado:** macOS, `zsh`, Docker e `gh` de
+  verdade. **O 05.1 não tem prova humana** (não há tela); a rodada presencial dele é só o
+  executa, na mesma visita do Adendo 2 e do 04B, antes do merge do próprio 05.1. **Próximo
+  cartão do planejador: MESA-05.2** (seções na página, navegação, script, de onde vem a âncora,
+  prova de uso do M2), prototipado sobre a árvore prevista; o PR só abre quando o 04B tiver
+  árvore final. **Não começado.**
+- **MESA-05.1, Adendo 1 emitido em 11/12/2026** (bundle OKF local
+  `reports/knowledge/derivativos/cards/mesa-05-1/adendo1/`, com os dois patches; anexos da rodada
+  presencial em `reports/fase04/MESA-05.1/planejador/adendo1/`; cópia de referência no projeto,
+  `claude/derivativos/cards/MESA-05.1_ADENDO_1.md`). **Origem:** revisão adversarial remota do PR
+  #228 (`RELATORIO_REVISOR_MESA-05.1_f57ad62.md`): desenho e isolamento ok; **NO-GO de integração**
+  por B1 e B2. PR #228 em rascunho, cabeça `f57ad62` (árvores `c8ff8e8`, `7ae2229`), conferido por
+  mim; PR #227 intocado (`eda841f`). **Achados, reproduzidos pelo planejador:** B1 (R8) preço
+  `-1.50`, `0`, `0.00` ou `1.505` numa cadeia válida saía ÍNTEGRO → `preco` passa ao tipo de preço
+  do motor (`Annotated[Money, Field(gt=0)]`), esquema republicado (SHA `d5b12f43…b954`); B2 fato
+  externo na conta (`session.external`) não mudava a visão (+200 COMPRADA) → `PositionsRefusal("fato
+  externo na conta, saldo desconhecido: <séries>")`. Patch do revisor aplicado byte a byte na
+  produção; acréscimo do planejador: controle positivo no rv5 (`0.01`, `1.500`, `1E+1` seguem
+  aceitos). **Decisão vetável V-4 (Francisco):** B2 recusa a conta inteira (coerente com a V-3);
+  recusar só as séries com fato exige regra de consolidação, cartão próprio. **Árvores novas:**
+  vermelho do adendo `8935673`, verde do adendo `f3c0c60` (4 commits sobre a `9c15aa7`). **Números:**
+  vermelho 4 falham e 1.369 passam, sem erro de coleta (rv5, rv10, pv12, pv13); verde 1.373; suíte
+  12.387 passam, 16 pulados; `mypy` 201; `pyright` 0; **66 mutantes** (os 61 + R38, R39, Q25, Q26,
+  Q27) derrubados, controle INVALIDO; `positions_view.py` 124 de 125. **Junção prevista sobre
+  `fec0d29`, recalculada (a `a828f82` não vale mais):** árvore `586c38b`; 1.442; suíte 12.456 / 16;
+  `mypy` 202; `pyright` 0. **Roteiro v2** (`f6619c4f…715d`) **e executa v2** (`21c84f28…494304`):
+  ensaio de 20 casos e 27 rodadas, todos como esperado (inclui «adendo ainda não publicado» →
+  STOP-B); rodada inteira de verdade do passo do Mac (`ROTEIRO=OK`, 62 etapas e 1 pulada,
+  `ACEITE_MAC=OK`). No Mac (VM Linux aarch64): patches dão as mesmas árvores; 4/1.369 e 1.373; a
+  linha nova para em STOP-R4; a linha antiga do §11 do supercartão responde «SHA do executa
+  difere» (v1 movida para `planejador/v1_substituida/`). **Arquivos do cartão e do adendo só no
+  computador** (`reports/` fica fora do Git), conforme a regra de Francisco de 11/12. **Não
+  testado:** macOS, `zsh`, Docker e `gh` de verdade. **Próximo do planejador: MESA-05.2**, sobre a
+  árvore prevista `586c38b`; o PR só abre quando 04B e 05.1 tiverem árvore final. **Não começado.**
+- **MESA-05.1, Adendo 1: GO remoto do revisor em 11/12/2026**
+  (`RELATORIO_REVISOR_MESA-05.1_AD1_ed2f280.md`). Conferido por mim no GitHub: PR #228 em
+  rascunho, cabeça `ed2f280`, 4 commits sobre a `9c15aa7` (árvores `c8ff8e8`, `7ae2229`,
+  `8935673`, `f3c0c60`), publicados pelo implementador; PR #227 intocado (`eda841f`); `main` =
+  `9c15aa7`. B1 e B2 resolvidos, nenhum achado novo; junção `586c38b` reproduzida pelo revisor
+  (1.442). **Sem merge.** V-4 segue aberta com Francisco (não bloqueia). Rodada presencial, nesta
+  ordem: executa do Adendo 2; executa v2 do 04B; executa v2 do 05.1; merges um de cada vez; provas
+  humanas. **Planejador começa o protótipo do MESA-05.2** sobre a árvore prevista `586c38b`, sem PR.
+- **MESA-05.2: protótipo pronto em 12/12/2026, sem PR** (o PR só abre com 04B e 05.1 finais).
+  Base: árvore prevista `586c38b`. Árvores: vermelho `d466187`, verde `d1107bd`. Escopo: vermelho
+  34 falham / 1.434 passam / 0 erros de coleta; verde 1.468. Suíte 12.485 / 16 pulados. `mypy
+  --strict` 204 arquivos sem erro (testes tocados também), `pyright` 0. 32 mutantes derrubados,
+  controle INVALIDO (um equivalente trocado; o substituto achou buraco real no lg4, já fechado).
+  Prova de navegador do planejador 12/12 (Chrome, servidor real, cliques). Entrega: livros na
+  página viva (a estática não muda), sessão sintética `mesa_parcial` para o M2, visor
+  `scripts/derivatives_desk_receipt.py` com âncora `recibo_hash` do `resumo.json`. Vetáveis:
+  V-5 a V-8 (§5 do cartão). Rascunho da prova humana do M2 (10 passos, placar de 11). Arquivos
+  no OKF local `reports/knowledge/derivativos/cards/mesa-05-2/` e em
+  `reports/fase04/MESA-05.2/planejador/` (SHA-256 conferido no Mac; nada no GitHub). Roteiro e
+  `executa` só depois dos merges, porque fixam a cabeça final da `main`.
+- **MESA-04A, Adendo 2: GO técnico do código em 12/12/2026** (revisor:
+  `RELATORIO_REVISOR_MESA-04A_AD2_GO_TECNICO_2026-12-12.md` e `…_VALIDACAO_LOCAL_…`). Árvores
+  vermelho `aa8cb10`, verde `7b1f70c`. Roteiro `MESA-04A_AD2_valida.sh` (SHA `8b05205b…c343`):
+  Mac arm64 39/39 `VALIDA_MAC=OK`; Docker Linux aarch64 38/38 `VALIDA_LINUX=OK`; suíte 12.361 /
+  16 nos dois; 120 falhas por asserção e 0 ERROR no vermelho; 512 testes de Mesa e fronteiras;
+  mypy 200, pyright 0; 27 itens ao vivo. 108/108 mutantes só na nuvem do revisor, controle
+  INVALIDO. **Não é GO de integração.** Conferido por mim agora: `main` `9c15aa7`; ramo
+  `feat/mesa-04a-ad2-porta-de-entrada` inexistente; #227 e #228 em rascunho; Mac na `main`,
+  limpo, sem ramo do adendo; `executa` `344951b6…085b` e roteiro v2 `104d7e85…0361` com o SHA do
+  cartão. Próximo: Francisco decide os mutantes locais do `executa` e as 4 escolhas do §4 do
+  adendo (COOP, `/?…`, 403, `door.py`); depois o implementador roda a rodada oficial
+  (`MESA-04A_AD2_CARD_EXECUCAO_E_FECHO.md`), sem mudar nada. Passo manual «servidor» relatado
+  por Francisco sem o texto: só registro, não é a prova do §9.
+  **Decisões de Francisco (12/12):** as quatro escolhas do §4 do adendo (COOP, `/?…`, 403,
+  `door.py`) **aceitas**; os mutantes **ficam** no `executa`, rodados pelo implementador no Mac e
+  no Linux (não pelo planejador). Prompt da rodada oficial liberado:
+  `reports/fase04/MESA-04A/planejador/adendo2/MESA-04A_AD2_PROMPT_RODADA_OFICIAL.md` (SHA
+  `7102b766…042d8b`), sem mudar um byte do cartão (`d8bb64d4…0564`), do `executa` ou do roteiro;
+  pede um relatório com as duas instâncias lado a lado, gravado fora do repositório.
+- **MESA-04A Adendo 2 INTEGRADO em 12/12/2026: PR #229 (squash) → `main` = `8b5f6b4`**, árvore
+  `7b1f70c` = a da cabeça `e490ee7` (TREE_IGUAL=OK). GO do revisor sem bloqueantes
+  (`RELATORIO_REVISOR_MESA-04A_AD2_MERGE_8b5f6b4.md`; I1–I5 informativos; I3: o relatório do
+  implementador ficou em `/tmp`, Francisco copia para `~/quimera_rodadas/`). Conferido por mim no
+  GitHub: `main` `8b5f6b4` (árvore `7b1f70c`); #227 em `eda841f` (árvore `fccd0c3`) e #228 em
+  `ed2f280` (árvore `f3c0c60`), ambos em rascunho sobre a `9c15aa7`. **Junções recalculadas das
+  cabeças reais:** `main` + #227 = `fec0d29`; + #228 = `586c38b` (as previsões valem). **Prova
+  da porta (§9) na `8b5f6b4`: resultado ainda não recebido pelo planejador.** **Achado do
+  planejador:** o `executa` v2 do 04B não roda mais em modo aplica com a `main` nova: para, de
+  propósito, em `STOP-B` («a main do GitHub mudou a Mesa ou a boleta depois de 9c15aa7»). A
+  integração do 04B segue o §9 do cartão: junção da `main` no ramo (sem rebase, sem push
+  forçado), portões na árvore juntada `fec0d29`, em roteiro novo do planejador.
+- **MESA-04B, roteiro de junção PRONTO e TRAVADO (12/12/2026)** até o resultado da prova da
+  porta: `reports/fase04/MESA-04B/planejador/juncao/MESA-04B_JUNCAO_CARD.md` (executa
+  `5d98cb31…1b60`, roteiro `037ff269…4ca7`). Um commit de junção (pais `eda841f` e `8b5f6b4`),
+  árvore `fec0d29` conferida antes do commit, push só para a frente; portões na árvore juntada:
+  1.397; mypy 200; pyright 0; ao vivo 27; suíte 12.411/16; mutantes do 04B 65/65 e do Adendo 2
+  108/108. **Achado do planejador:** o N16 do Adendo 2 não casa na junção (o 04B pôs `montar` em
+  `VERBS`); arquivo da junção com só o texto do N16 ajustado (o S2 do 04B já cobre o mesmo
+  defeito). Rodada inteira de verdade do passo mac: 56/56, `ACEITE_MAC=OK`. Ensaio: 16 casos, 23
+  rodadas, 0 erros, mais as guardas de árvore e de conflito (param em STOP-C sem commit).
+- **MESA-04B INTEGRADO em 12/12/2026: PR #227 (squash) → `main` = `9641f1f`**, árvore `fec0d29` =
+  a da cabeça `54e6646` (pais `eda841f`, `8b5f6b4`; TREE_IGUAL=OK). GO do revisor sem bloqueantes
+  (`RELATORIO_REVISOR_MESA-04B_MERGE_9641f1f.md`; N16 ajustado conferido: 3 FAILED, 0 ERROR; I1:
+  o squash herdou o título antigo do PR). Conferido por mim no GitHub: `main` `9641f1f` (árvore
+  `fec0d29`); #228 em `ed2f280` (rascunho). **Prova de uso do 04B (e da porta): resultado ainda
+  não recebido pelo planejador.**
+- **MESA-05.1, cartão de junção PRONTO e TRAVADO (12/12/2026)** até o resultado da prova de uso
+  do 04B: `reports/fase04/MESA-05.1/planejador/juncao/MESA-05.1_JUNCAO_CARD.md` (executa
+  `ba6988d2…e509`, roteiro `c1b81dc2…1565`; mesmo molde da junção do 04B). `main` + #228 =
+  `586c38b`, sem arquivo em comum. Portões na árvore juntada: 1.442; mypy 202; pyright 0; ao vivo
+  27; suíte 12.456/16; mutantes do 05.1 66/66. Rodada inteira de verdade do passo mac: 51/51,
+  `ACEITE_MAC=OK`. Ensaio: 16 casos, 23 rodadas, 0 erros, mais as guardas de árvore e conflito.
+  Para o revisor: título do squash do #228 (sugestão no §6 do cartão; `commit_title` no merge).
+- **MESA-05.1 INTEGRADO (12/12): PR #228 → `main` `c016094`** (árvore `586c38b`; GO do revisor).
+  **MESA-05.2 em liberação, PAUSADO por pedido de Francisco (queda de internet):** roteiro e executa
+  prontos na nuvem do planejador (molde do Adendo 2; executa `b1ab441c…81cb5`), rodada inteira de
+  verdade do passo mac 71/71 `ACEITE_MAC=OK`; ensaio em curso (14 de 16 casos ok, 0 erros até a
+  pausa). Correção: suíte do verde num clone = 12.482/16 (não 12.485). Falta: terminar o ensaio,
+  selar o cartão de liberação, entregar no Mac/OKF. Nada foi publicado no GitHub para o 05.2.
+- **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
+  **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
+  (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
+  conferi os dois. A produção está certa; a lista de mutantes do cartão não tinha esses dois, e
+  a falha é do planejador. Sem a trava, em tese, um pedido levaria 503 e ainda assim rodaria
+  (o revisor não reproduziu em 20.000 tentativas). Desenho proposto: um teste com trava
+  instrumentada, que força as duas ordens da corrida — a página desiste enquanto o executor
+  espera a trava (o pedido não roda e a resposta é 503) e o executor pega o pedido enquanto a
+  página espera a trava (o pedido roda e a resposta é a do terminal) —, e os dois mutantes na
+  lista. Só testes. **(2) nome da partida no documento.** Hoje a página aprende o nome no
+  primeiro `/estado`; se o servidor reiniciar entre o `GET /` e esse primeiro estado, a aba
+  mostra o miolo novo com os botões ligados até o primeiro clique, que leva 403 e vence (é a
+  corrida que o Adendo 1 declarou e cobriu pelo 403). Correção: o `shell` leva o nome da
+  partida numa `meta`, e a página compara já no primeiro estado. Muda a assinatura de
+  `shell()` e o script do servidor. **Com isso o MESA-05B fica com quatro itens:** AG-0, AG-1,
+  a trava presa por teste e o nome da partida no documento. Notas 3, 4 e 5 do revisor (alvo
+  que sobrevive à troca do miolo; `Content-Length` maior que o corpo; `BrokenPipeError` no
+  stderr) ficam anotadas, sem cartão.
+- **Registrado para o MESA-04B ou para um cartão de motor (achado 6 do revisor, conferido pelo
+  planejador na árvore integrada):** o terminal aceita `alterar limite -1`, `alterar limite 0`
+  e `alterar limite 999999999999`, e agora isso está a um clique na página. Medido: com `-1` e
+  com `0` a alteração é aceita, nasce versão nova e a boleta fica em «Não avança: limites
+  assinados» (não dá para confirmar); com o valor enorme a alteração é aceita e a boleta fica
+  em «Pode confirmar». `0,001` e texto são recusados. São duas coisas diferentes: **(a)**
+  limite menor ou igual a zero nunca faz sentido e pode ser recusado sem decisão de produto;
+  **(b)** um teto para o limite é decisão de Francisco (qual é o absurdo: múltiplo do custo
+  estimado? do bruto?). A regra mora em `backend/derivatives/ticket/`, que o MESA-04A não
+  tocou. Recomendação do planejador, vetável: (a) entra no MESA-04B, que já abre `ticket/`
+  para trocar a frase velha da tela; (b) espera a decisão dele e, se vier, vira cartão de motor.
+- **MESA-04B emitido em 11/12 (ver acima). O texto a seguir é o registro de 10/12, mantido como histórico; a entrada «recusar limite menor ou igual a zero» foi retirada pelo cartão.** Próximo cartão em 10/12: MESA-04B (montar pela cadeia), sobre `main` = `9c15aa7`. Entradas já
+  registradas: trocar em `ticket/screen.py` a frase «Tela gerada do replay. Não envia, não
+  altera e não cancela ordem.»; `montar` na lista de verbos do servidor; conferir tipo e strike
+  da perna contra a cadeia (nota 4 do MESA-02B); recusar limite menor ou igual a zero.
+- **Depois da Mesa, na ordem já decidida:** MESA-05 (posições, recibo, prova de uso do M2),
+  M3, e só então dados reais em leitura (M4, degrau D1 do ADR-0024). FastAPI, Django, React
+  e TypeScript não estão autorizados (ADR-0029) e não têm cartão.
+- **Pré-plano do MESA-04 (do revisor), superado pela revisão 2:** `claude/derivativos/PRE_PLANO_MESA-04_2026-12-09.md`,
+  com seis decisões e recomendação. Ainda não lido pelo planejador; só depois de o PR #225
+  integrar.
+- **Para o MESA-04:** segredo de sessão no primeiro `POST`; requisitos 2 e 3 de Francisco;
+  nota 4 do revisor do MESA-02B (perna ligada à cadeia só pelo nome da série).
+- **Lacuna registrada no MESA-02A:** cotação que se mexe na Mesa exige recalcular VI e delta
+  da cadeia a cada evento (passa pelo serviço de precificação); decisão de desenho para
+  depois do MESA-03.
+- **Aviso para o MESA-02B:** a fronteira transitiva vale para os módulos da cadeia; a página
+  única vai precisar da visão da boleta, que carrega o motor. O cartão terá de dizer, com
+  teste, quais módulos da Mesa podem carregar o motor para ler, e que nenhum emite decisão.
+- **Caminho escolhido pelo planejador para os dois mundos sintéticos (vetável):** fita
+  oficial nova sobre o mundo da cadeia (séries `BOVAK…`/`BOVAW…`), deixando as oito sessões
+  atuais para o terminal. Viabilidade ainda não medida; é a primeira sonda do MESA-02.
+- **Lacuna registrada para o MESA-02:** a cadeia sintética (séries `BOVAK…`/`BOVAW…`, foto
+  de 05/11) e as fitas da boleta (`BOVAA1500`/`BOVAA1550`, pregão de 25/11) são dois mundos
+  sintéticos diferentes; clicar numa série e montar a boleta exige que contem a mesma
+  história.
+- **Fila da Mesa:** MESA-01 a MESA-03 e seus adendos (integrados; MESA-03 pelo PR #225) →
+  MESA-04A com o Adendo 1 (integrados pelo PR #226; `main` = `9c15aa7`) → Adendo 2 ao
+  MESA-04A (porta de entrada; liberado em PR próprio, corre em paralelo) →
+  **MESA-04B (montar pela cadeia; próximo cartão)** → MESA-05 (posições, recibo e prova de
+  uso do M2) → MESA-05B (AG-0, AG-1, trava da fila presa por teste, nome da partida no
+  documento) → MESA-05C (só se precisar). Depois: M3.
+- **Nenhuma frente nova abre antes de Francisco decidir a L8** e fazer a prova de uso do
+  terminal (§10 do DL4-PR04). Pedido do revisor, aceito.
+- **Depois do DL4-PR05:** parar pelo teclado (conforme a L8); depois visor de recibo. Ao
+  sair do terminal o recibo não é gravado (cartão do visor).
+- **Decisões do planejador sobre as notas do revisor (vetáveis):** N-8 (rótulos da curva no
+  strangle) não se corrige agora; a regra do T3 é refeita quando entrar na tela estrutura
+  além da trava. N-7: largura com boletas grandes aceita como está. N-9: validador de perna
+  declarada na visão entra junto com o da curva.
+- **Regra de redação:** critério que depende do ambiente (navegador, fonte, serviços) é
+  escrito como propriedade, com o ambiente de referência dito; número exato só para o que
+  o código determina sozinho.
+- **Critério de integração, daqui em diante:** as falhas da base, medidas no mesmo
+  ambiente e comparadas pelos IDs; sem número fixo.
+- **Nota N-4 (nova, do planejador):** foto com vendida de duas proteções (borboleta) fica
+  inválida depois de qualquer execução que mexa numa asa ou na vendida, se os pares não
+  forem redeclarados. Anterior a estes cartões, sem venda declarada. Pendência.
+- **Pendência nova: rolagem coberta.** Vender série nova coberta por comprada que já está
+  na foto não existe no motor (medido em `531b57e`). Função nova, depois do M2.
+- **Regras de entrega (cobrança do revisor, §6 do relatório de `caa4dc0`):** anexos no
+  local combinado e com SHA conferido lá antes de liberar; cada regra nova atacada no
+  espelho e nas dimensões (pares, saldos das duas pontas, autorizações) pelo planejador;
+  portão Linux em Linux nativo ou `arm64`, nunca `amd64` emulado.
+- **Pendência (N-1 do revisor, duas vezes):** `reserve` e `confirm_buy` sem `admit`
+  contornam a admissão; sem caminho de produção. Cartão futuro: recusar, como o `settle_buy`.
+- **Trava de sequência:** o DL4-PR04 não começa antes do DL4-PR03E2. Entre o E1 e o E2 a
+  tela mostra a venda declarada sem o aviso de verificação que o Adendo 2 exige.
+- **Implementador:** PR em rascunho antes do primeiro commit; vermelho, depois verde;
+  `verifica.sh` no Mac e no contêiner, com a saída inteira na descrição do PR.
+- **Revisor:** além do cartão, três ataques pedidos no §8 (concorrência real; compra
+  rejeitada na boleta mista; venda coberta ganhando capacidade por causa de uma declarada).
+- **Risco aceito, registrado:** não há teto de idade; cotação de 24 h só avisa (decisão
+  assinada de 25/11/2026). Vai para o texto do Adendo 2.
+- **Consequência a conferir:** com a regra nova, a venda coberta deixa de esperar cotação
+  nova durante a execução (decisão D2 do cartão, vetável por Francisco).
+- **Francisco:** depois do GO, uma prova de uso só, nas três telas (18 de 18 na primeira
+  tentativa); ela vale também pela do DL4-PR03C. Commit do Adendo 2 à ADR-0024 antes do
+  DL4-PR03E; resposta à L2 antes do DL4-PR04.
+- **Planejador:** depois do GO, minuta do Adendo 2 e cartão DL4-PR03E.
+
+Pendências sem cartão: o recibo não registra confirmação sob cautela; o motor ignora o
+multiplicador do contrato em valores em reais (decidir antes do M4); validador da curva em
+`ExpiryView`; as 4 falhas de `tests/integration`; a docstring de `series_code`; a fonte do
+spread do DL4-PR07.
 
 ## Depois da Fase 3 — decisões de produto no simulador (D0) — EM ANDAMENTO
 
