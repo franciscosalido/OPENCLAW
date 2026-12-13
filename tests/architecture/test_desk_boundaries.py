@@ -16,7 +16,13 @@ VIEW_MAY = {"collections", "datetime", "decimal", "typing", "pydantic"}
 SCREEN_MAY = {"collections", "datetime", "decimal", "html", "math",
               PREFIX + "desk.chain_view", PREFIX + "format_pt"}
 PAGE_MAY = {"html", PREFIX + "desk.chain_screen", PREFIX + "desk.chain_view",
-            PREFIX + "format_pt", PREFIX + "ticket.screen", PREFIX + "ticket.view"}
+            PREFIX + "desk.ledger", PREFIX + "format_pt", PREFIX + "ticket.screen",
+            PREFIX + "ticket.view"}
+LEDGER_MAY = {"html", "typing", PREFIX + "format_pt", PREFIX + "ticket.positions_view",
+              PREFIX + "ticket.receipt_view", PREFIX + "ticket.screen", PREFIX + "ticket.state"}
+RECEIPT_SCRIPT = ROOT / "scripts/derivatives_desk_receipt.py"
+RECEIPT_SCRIPT_MAY = {"argparse", "json", "sys", "pathlib", "loguru", PREFIX + "desk.ledger",
+                      PREFIX + "ticket.receipt_view"}
 PAGE_SCRIPT = ROOT / "scripts/derivatives_desk_page.py"
 CHAIN_ONLY = {"backend.derivatives", PREFIX + "desk", PREFIX + "desk.chain_screen",
               PREFIX + "desk.chain_view", PREFIX + "format_pt"}
@@ -27,7 +33,8 @@ FORMAT = ROOT / "backend/derivatives/format_pt.py"
 SCRIPT_MAY = {"argparse", "asyncio", "sys", "datetime", "pathlib", "loguru",
               PREFIX + "cli", PREFIX + "desk.chain_screen", PREFIX + "desk.chain_view"}
 PAGE_SCRIPT_MAY = SCRIPT_MAY | {
-    "config", "scripts", PREFIX + "desk.page", PREFIX + "ticket.replay",
+    "config", "scripts", PREFIX + "desk.ledger", PREFIX + "desk.page",
+    PREFIX + "ticket.positions_view", PREFIX + "ticket.receipt_view", PREFIX + "ticket.replay",
     PREFIX + "ticket.session", PREFIX + "ticket.view"}
 SERVER_SCRIPT = ROOT / "scripts/derivatives_desk_server.py"
 BOARD_MAY = {"base64", "hashlib", "html", "json", "threading"}
@@ -37,10 +44,15 @@ DOOR_ONLY = {"backend.derivatives", PREFIX + "desk", PREFIX + "desk.door"}
 SERVER_SCRIPT_MAY = {
     "argparse", "collections", "pathlib", "secrets", "sys", "threading", "loguru", "scripts",
     PREFIX + "desk.actions", PREFIX + "desk.board", PREFIX + "desk.chain_view",
-    PREFIX + "desk.page", PREFIX + "desk.server", PREFIX + "desk.turns", PREFIX + "ticket.view"}
+    PREFIX + "desk.ledger", PREFIX + "desk.page", PREFIX + "desk.server", PREFIX + "desk.turns",
+    PREFIX + "ticket.session", PREFIX + "ticket.view"}
 ACTIONS_MAY = {"html", PREFIX + "format_pt", PREFIX + "ticket.screen", PREFIX + "ticket.view"}
 TURNS_MAY = {"collections", "queue", "threading"}
-TICKET_READERS = ("actions.py", "page.py")  # só estes leem a boleta, e só a visão e a tela
+TICKET_READERS = {  # só estes leem a boleta, e cada um só o que está aqui
+    "actions.py": {PREFIX + "ticket.screen", PREFIX + "ticket.view"},
+    "page.py": {PREFIX + "ticket.screen", PREFIX + "ticket.view"},
+    "ledger.py": {PREFIX + "ticket.positions_view", PREFIX + "ticket.receipt_view",
+                  PREFIX + "ticket.screen", PREFIX + "ticket.state"}}
 SERVING = {"backend.derivatives", PREFIX + "desk", PREFIX + "desk.board",
            PREFIX + "desk.door", PREFIX + "desk.server"}
 
@@ -59,7 +71,7 @@ def test_desk_package_is_exactly_the_chain_view_and_screen() -> None:
     """Módulo novo na Mesa precisa de regra própria aqui antes de entrar."""
     assert sorted(p.name for p in DESK.glob("*.py")) == [
         "__init__.py", "actions.py", "board.py", "chain_screen.py", "chain_view.py", "door.py",
-        "page.py", "server.py", "turns.py"]
+        "ledger.py", "page.py", "server.py", "turns.py"]
     assert _modules(DESK / "__init__.py") == set()
 
 
@@ -69,6 +81,7 @@ def test_desk_package_is_exactly_the_chain_view_and_screen() -> None:
     (DESK / "board.py", BOARD_MAY), (DESK / "server.py", SERVER_MAY),
     (SERVER_SCRIPT, SERVER_SCRIPT_MAY), (DESK / "actions.py", ACTIONS_MAY),
     (DESK / "turns.py", TURNS_MAY), (DESK / "door.py", set()),
+    (DESK / "ledger.py", LEDGER_MAY), (RECEIPT_SCRIPT, RECEIPT_SCRIPT_MAY),
 ])
 def test_desk_imports_are_an_explicit_allowlist(path: Path, allowed: set[str]) -> None:
     """Cada arquivo da Mesa só importa o que a lista dele permite."""
@@ -79,13 +92,12 @@ def test_desk_imports_are_an_explicit_allowlist(path: Path, allowed: set[str]) -
 
 
 def test_only_the_page_reads_the_ticket_and_nothing_in_the_desk_decides() -> None:
-    """Da boleta, só a página e as ações importam, e só a visão e a tela; ninguém emite decisão."""
+    """Da boleta, só página, ações e livros importam, só visões e telas; ninguém decide."""
     for path in DESK.glob("*.py"):
         ticket = {name for name in _modules(path) if name.startswith(PREFIX + "ticket")}
-        allowed = set() if path.name not in TICKET_READERS else {
-            PREFIX + "ticket.screen", PREFIX + "ticket.view"}
+        allowed = TICKET_READERS.get(path.name, set())
         assert ticket <= allowed, (path.name, sorted(ticket - allowed))
-    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT):
+    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT, RECEIPT_SCRIPT):
         text = path.read_text(encoding="utf-8")
         assert PREFIX + "ticket.gate" not in _modules(path)
         for word in DECIDING:
@@ -100,7 +112,7 @@ def test_ticket_never_imports_the_desk() -> None:
 
 def test_desk_has_no_wall_clock_no_print_and_no_writes_outside_the_script() -> None:
     """Sem relógio de parede, sem print; só o script abre arquivo, e só em modo exclusivo."""
-    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT):
+    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT, RECEIPT_SCRIPT):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute):
@@ -112,7 +124,8 @@ def test_desk_has_no_wall_clock_no_print_and_no_writes_outside_the_script() -> N
         writes = [node.func.attr for node in ast.walk(tree) if isinstance(node, ast.Call)
                   and isinstance(node.func, ast.Attribute) and node.func.attr in {
                       "open", "write_text", "write_bytes", "mkdir", "unlink", "rename"}]
-        assert writes == (["open"] if path in (SCRIPT, PAGE_SCRIPT) else []), (
+        writers = (SCRIPT, PAGE_SCRIPT, RECEIPT_SCRIPT)
+        assert writes == (["open"] if path in writers else []), (
             path.name, writes)
         for opened in (node for node in ast.walk(tree) if isinstance(node, ast.Call)
                        and isinstance(node.func, ast.Attribute) and node.func.attr == "open"):
@@ -201,7 +214,8 @@ def test_the_page_may_load_the_engine_to_read_and_the_chain_modules_still_may_no
     page = _loaded(PREFIX + "desk.page")
     assert PREFIX + "ticket.view" in page and PREFIX + "ticket.screen" in page
     assert {name for name in page if not name.startswith(PREFIX + "ticket")} == CHAIN_ONLY | {
-        PREFIX + "desk.page", PREFIX + "pricing", PREFIX + "pricing.expiry_payoff"}
+        PREFIX + "desk.ledger", PREFIX + "desk.page", PREFIX + "pricing",
+        PREFIX + "pricing.expiry_payoff"}
 
 
 def _calls(path: Path, name: str) -> list[ast.Call]:
@@ -239,7 +253,7 @@ def test_only_the_server_module_listens_and_only_on_loopback() -> None:
     from backend.derivatives.desk import server
 
     assert server.LOOPBACK == "127.0.0.1" and server.NAMES == ("127.0.0.1", "localhost")
-    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT):
+    for path in (*DESK.glob("*.py"), SCRIPT, PAGE_SCRIPT, SERVER_SCRIPT, RECEIPT_SCRIPT):
         listens = {"http", "socket", "socketserver", "asyncio"} & _modules(path)
         assert listens == ({"http"} if path.name == "server.py" else
                            {"asyncio"} if path in (SCRIPT, PAGE_SCRIPT) else set()), path.name
@@ -253,7 +267,7 @@ def test_only_the_server_module_listens_and_only_on_loopback() -> None:
 
 def test_the_server_reads_the_board_and_only_the_script_publishes() -> None:
     """Quem serve nunca publica; quem publica é o script, a partir do que o terminal mostrou."""
-    assert [len(_calls(path, "publish")) for path in sorted(DESK.glob("*.py"))] == [0] * 9
+    assert [len(_calls(path, "publish")) for path in sorted(DESK.glob("*.py"))] == [0] * 10
     assert len(_calls(SERVER_SCRIPT, "publish")) == 2
     source = (DESK / "server.py").read_text(encoding="utf-8")
     assert 'if name.startswith("do_"):\n            return self._reply' in source \
@@ -299,3 +313,40 @@ def test_one_queue_feeds_the_terminal_and_the_page_asks_through_it() -> None:
     assert "secret" not in "".join(
         ast.unparse(call) for call in _calls(SERVER_SCRIPT, "info") + _calls(
             SERVER_SCRIPT, "error"))
+
+
+def test_the_ledger_draws_only_the_two_reading_views_and_never_the_session() -> None:
+    """Os livros da Mesa recebem as visões prontas: não carregam sessão, porta nem servidor."""
+    source = (DESK / "ledger.py").read_text(encoding="utf-8")
+    for word in ("session", "ReplaySession", "dump_rows", "load_rows", "engine("):
+        assert word not in source, word
+    loaded = _loaded(PREFIX + "desk.ledger")
+    assert not {name for name in loaded if name.startswith(PREFIX + "desk.")} - {
+        PREFIX + "desk.ledger"}
+    assert PREFIX + "ticket.gate" not in _modules(DESK / "ledger.py")
+
+
+def test_the_server_script_only_hands_the_session_to_the_readings() -> None:
+    """A sessão que o terminal entrega só vai para `readings`; o script não a chama."""
+    tree = ast.parse(SERVER_SCRIPT.read_text(encoding="utf-8"))
+    used = [node for node in ast.walk(tree)
+            if isinstance(node, ast.Name) and node.id == "session"]
+    passed = [arg for call in _calls(SERVER_SCRIPT, "readings") for arg in call.args
+              if isinstance(arg, ast.Name) and arg.id == "session"]
+    assert len(used) == len(passed) == 1
+    watch = [node for node in ast.walk(tree)
+             if isinstance(node, ast.FunctionDef) and node.name == "watch"]
+    assert [arg.arg for arg in watch[0].args.args] == ["view", "session"]
+
+
+def test_the_receipt_script_only_reads_and_writes_one_new_file() -> None:
+    """O visor de recibo lê o recibo e o resumo, grava só em modo exclusivo e não abre porta."""
+    tree = ast.parse(RECEIPT_SCRIPT.read_text(encoding="utf-8"))
+    reads = sorted(ast.unparse(node.func.value) for node in ast.walk(tree)
+                   if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                   and node.func.attr == "read_text")
+    assert reads == ["args.recibo", "summary"]
+    assert len(_calls(RECEIPT_SCRIPT, "receipt_rows_view")) == 1
+    assert len(_calls(RECEIPT_SCRIPT, "render_receipt")) == 1
+    assert not {name for name in _modules(RECEIPT_SCRIPT) if name.startswith(PREFIX + "ticket.")}\
+        - {PREFIX + "ticket.receipt_view"}

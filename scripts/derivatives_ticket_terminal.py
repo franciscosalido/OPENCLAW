@@ -35,10 +35,10 @@ def _typed() -> Iterator[str]:
 
 def main(argv: list[str] | None = None, *, lines: Iterator[str] | None = None,
          say: Callable[[str], None] | None = None,
-         watch: Callable[[TicketView], None] | None = None) -> int:
+         watch: Callable[[TicketView, ReplaySession], None] | None = None) -> int:
     """Reproduz o roteiro até o ponto pedido e passa a obedecer ao que o humano digitar.
 
-    `watch`, se dado, recebe cada visão logo depois de a tela ser redesenhada; só lê.
+    `watch`, se dado, recebe cada visão e a sessão logo depois de a tela ser redesenhada; só lê.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("replay", "roteiro", "tela"):
@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None, *, lines: Iterator[str] | None = None,
             page.write(render_ticket(view))
         os.replace(staged, args.tela)
         if watch is not None:
-            watch(view)
+            watch(view, session)
 
     try:
         try:

@@ -1,4 +1,5 @@
 """Script da Mesa ao vivo: teclado e página pedem; o terminal, numa fila só, decide."""
+import importlib
 import json
 import re
 import socket
@@ -12,6 +13,7 @@ from typing import Any
 import pytest
 from loguru import logger
 
+import scripts.derivatives_desk_page as page_script
 import scripts.derivatives_desk_server as script
 import scripts.derivatives_ticket_terminal as opener
 from backend.derivatives.desk import actions as desk_actions
@@ -35,15 +37,25 @@ from tests.unit.derivatives.desk.test_page import chain, ticket
 from tests.unit.derivatives.desk.test_server import fetch, post
 from tests.unit.derivatives.ticket.test_screen import read
 from tests.unit.derivatives.ticket.test_session import FIXTURES
+from tests.unit.derivatives.ticket.test_view import official
 
 Typed = Callable[[ThreadingHTTPServer], Iterator[str]]
 DIGEST = "3ea0476d3961"
 KEYS, PAGE = "teclado", "página"
 
 
-def live(view: TicketView) -> str:
-    """Miolo da Mesa viva: o da página estática com o aviso de congelada e as ações na boleta."""
-    return desk_body(chain(), view, FROZEN, actions(view), desk_actions.drafting(view))
+def live(view: TicketView, session: ReplaySession) -> str:
+    """Miolo da Mesa viva: o da página estática, o aviso de congelada, as ações e os livros."""
+    return desk_body(chain(), view, FROZEN, actions(view), desk_actions.drafting(view),
+                     ledger=page_script.readings(session, view))
+
+
+def at_point(upto: int, clock: str, name: str = "mesa_antiga") -> tuple[TicketView, str]:
+    """A boleta T1 da sessão no ponto pedido e o miolo vivo dela, da mesma sessão."""
+    session = official(name, 1)
+    session.advance_to(upto)
+    view = ticket(1, upto, clock, name)
+    return view, live(view, session)
 
 
 def point(name: str = "mesa_antiga", ticket_name: str = "T1", day: str = "2026-11-05",
@@ -115,14 +127,15 @@ def test_ds1_the_page_follows_the_terminal_event_by_event(
     code, said, logged, (server,) = run(monkeypatch, tela, typed)
     assert code == 0
     points = [(2, "20:00:03"), (3, "20:00:10"), (4, "20:00:20"), (5, "20:00:30")]
-    views = [ticket(1, upto, clock, "mesa_antiga") for upto, clock in points]
-    assert seen == [{"formato": 1, "marca": f"t.{n}", "miolo": live(view)}
-                    for n, view in enumerate(views, 1)]
+    views, bodies = zip(*(at_point(upto, clock) for upto, clock in points), strict=True)
+    assert seen == [{"formato": 1, "marca": f"t.{n}", "miolo": body}
+                    for n, body in enumerate(bodies, 1)]
     (secret,) = re.findall(r'<meta name="mesa-segredo" content="([^"]*)">',
                            pages[0].decode("utf-8"))
-    style = DESK_STYLE + desk_page.OFFER_STYLE + ACTIONS_STYLE
+    ledger_style = importlib.import_module("backend.derivatives.desk.ledger").LEDGER_STYLE
+    style = DESK_STYLE + desk_page.OFFER_STYLE + ACTIONS_STYLE + ledger_style
     head, tail = shell(desk_title(chain()), views[0].aviso, style, secret)
-    assert pages == [(head + live(views[0]) + tail).encode("utf-8")]
+    assert pages == [(head + bodies[0] + tail).encode("utf-8")]
     assert tela.read_text(encoding="utf-8") == render_ticket(views[-1])
     assert "Fita no evento 5." in said and said[1].startswith("T1 · Proposta · versão 1 · ")
     assert logged == [
@@ -196,19 +209,18 @@ def test_ds5_the_server_closes_when_the_terminal_ends_for_any_reason(
     tela.write_text("minha", encoding="utf-8")
     code, said, logged, (server,) = run(monkeypatch, tela)
     assert (code, said) == (2, []) and server.socket.fileno() == -1
-    assert state(server) == {"formato": 1, "marca": "t.1",
-                             "miolo": live(ticket(name="mesa_antiga"))}
+    assert state(server) == {"formato": 1, "marca": "t.1", "miolo": at_point(2, "20:00:03")[1]}
     assert logged[-1] == "Mesa encerrada: a página deixa de receber resposta"
     assert tela.read_text(encoding="utf-8") == "minha"
     calls = 0
 
     def broken(chain_now: ChainView, view: TicketView, before: str, after: str,
-               pick: bool) -> str:
+               pick: bool, ledger: Any = None) -> str:
         nonlocal calls
         calls += 1
         if calls == 3:
             raise RuntimeError("defeito")
-        return desk_body(chain_now, view, before, after, pick)
+        return desk_body(chain_now, view, before, after, pick, ledger=ledger)
 
     def typed(server: ThreadingHTTPServer) -> Iterator[str]:
         yield "avancar"
