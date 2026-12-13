@@ -14,13 +14,15 @@ if __package__ in (None, ""):
 from backend.derivatives.desk.actions import ACTIONS_STYLE, actions, drafting
 from backend.derivatives.desk.board import FROZEN, Board, shell
 from backend.derivatives.desk.chain_view import ChainViewRefusal
+from backend.derivatives.desk.ledger import LEDGER_STYLE
 from backend.derivatives.desk.page import (
     DESK_STYLE, OFFER_STYLE, DeskRefusal, desk_body, desk_title,
 )
 from backend.derivatives.desk.server import LOOPBACK, serve
 from backend.derivatives.desk.turns import Turns
+from backend.derivatives.ticket.session import ReplaySession
 from backend.derivatives.ticket.view import TicketView
-from scripts.derivatives_desk_page import point_options, views
+from scripts.derivatives_desk_page import point_options, readings, views
 from scripts.derivatives_ticket_terminal import _typed
 from scripts.derivatives_ticket_terminal import main as terminal
 
@@ -42,12 +44,13 @@ def main(argv: list[str] | None = None, *, lines: Iterator[str] | None = None,
         sys.stdout.flush()
 
     try:
-        chain, first = views(args)
+        chain, first, books = views(args)
         secret = secrets.token_urlsafe(32)
-        style = DESK_STYLE + OFFER_STYLE + ACTIONS_STYLE
+        style = DESK_STYLE + OFFER_STYLE + ACTIONS_STYLE + LEDGER_STYLE
         board = Board(*shell(desk_title(chain), first.aviso, style, secret),
                       boot or secrets.token_hex(4))
-        board.publish(desk_body(chain, first, FROZEN, actions(first), drafting(first)))
+        board.publish(desk_body(chain, first, FROZEN, actions(first), drafting(first),
+                                ledger=books))
     except (ChainViewRefusal, DeskRefusal) as exc:
         logger.error("Mesa não aberta: {}", exc)
         return 2
@@ -58,8 +61,9 @@ def main(argv: list[str] | None = None, *, lines: Iterator[str] | None = None,
         logger.error("Mesa não aberta: {}", exc)
         return 2
 
-    def watch(view: TicketView) -> None:
-        board.publish(desk_body(chain, view, FROZEN, actions(view), drafting(view)))
+    def watch(view: TicketView, session: ReplaySession) -> None:
+        board.publish(desk_body(chain, view, FROZEN, actions(view), drafting(view),
+                                ledger=readings(session, view)))
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

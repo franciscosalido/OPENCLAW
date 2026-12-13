@@ -12,7 +12,12 @@ if __package__ in (None, ""):
 
 from backend.derivatives.cli import run_chain
 from backend.derivatives.desk.chain_view import ChainView, ChainViewRefusal, chain_view
+from backend.derivatives.desk.ledger import Ledger
 from backend.derivatives.desk.page import DeskRefusal, render_desk
+from backend.derivatives.ticket.positions_view import (
+    PositionsRefusal, PositionsView, positions_view,
+)
+from backend.derivatives.ticket.receipt_view import receipt_view
 from backend.derivatives.ticket.replay import load_replay
 from backend.derivatives.ticket.session import ReplaySession
 from backend.derivatives.ticket.view import TicketView, ticket_view
@@ -26,8 +31,17 @@ def _no_clock() -> datetime:
     raise RuntimeError("relógio consultado na cadeia sintética")
 
 
-def views(args: argparse.Namespace) -> tuple[ChainView, TicketView]:
-    """A cadeia e a boleta do ponto pedido; recusa com `DeskRefusal` ou `ChainViewRefusal`."""
+def readings(session: ReplaySession, ticket: TicketView) -> Ledger:
+    """Posições da boleta no instante da visão (ou a recusa delas, em palavras) e o recibo."""
+    try:
+        positions: PositionsView | str = positions_view(session, ticket.boleta, ticket.instante)
+    except PositionsRefusal as exc:
+        positions = str(exc)
+    return Ledger(positions, receipt_view(session, ticket.boleta))
+
+
+def views(args: argparse.Namespace) -> tuple[ChainView, TicketView, Ledger]:
+    """Cadeia, boleta e livros do ponto pedido; recusa com `DeskRefusal` ou `ChainViewRefusal`."""
     session = ReplaySession(load_replay(args.replay), config=load_ticket_sim_config())
     _play(session, _read(args.roteiro), args.passos)
     session.advance_to(args.avanca_ate)
@@ -41,7 +55,7 @@ def views(args: argparse.Namespace) -> tuple[ChainView, TicketView]:
                                      "offline_fixture", _no_clock))
     if response.get("ok") is not True:
         raise ChainViewRefusal(f"cadeia sintética indisponível ({response.get('error')})")
-    return chain_view(response.get("data"), around=args.strikes), ticket
+    return chain_view(response.get("data"), around=args.strikes), ticket, readings(session, ticket)
 
 
 def point_options(parser: argparse.ArgumentParser) -> None:
@@ -63,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        page = render_desk(*views(args))
+        chain, ticket, _ = views(args)
+        page = render_desk(chain, ticket)
     except (ChainViewRefusal, DeskRefusal) as exc:
         logger.error("Mesa não gerada: {}", exc)
         return 2

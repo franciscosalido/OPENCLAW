@@ -1,10 +1,13 @@
-"""Página única da Mesa D0: a cadeia no centro e a boleta embaixo. Só lê as duas visões."""
+"""Página única da Mesa D0: a cadeia no centro, a boleta, Posições e Recibo. Só lê visões."""
 from html import escape
 
 from backend.derivatives.desk.chain_screen import (
     GAP, Marks, chain_items, chain_table, table_style,
 )
 from backend.derivatives.desk.chain_view import ChainView
+from backend.derivatives.desk.ledger import (
+    POSITIONS_ID, RECEIPT_ID, Ledger, positions_body, receipt_body,
+)
 from backend.derivatives.format_pt import num
 from backend.derivatives.ticket.screen import TICKET_STYLE, ticket_body
 from backend.derivatives.ticket.view import TicketView
@@ -41,11 +44,12 @@ def desk_title(chain: ChainView) -> str:
 
 
 def desk_body(chain: ChainView, ticket: TicketView, before: str = "", after: str = "",
-              pick: bool = False) -> str:
-    """Miolo da Mesa: navegação, cadeia com as pernas marcadas e a boleta.
+              pick: bool = False, ledger: Ledger | None = None) -> str:
+    """Miolo da Mesa: navegação, cadeia com as pernas marcadas, a boleta e, se dados, os livros.
 
     `before` e `after` entram na seção da boleta; a página estática não passa nenhum dos dois.
     Com `pick`, cada oferta da cadeia vira botão que junta série, lado e preço ao pedido.
+    Com `ledger`, a navegação ganha Posições e Recibo, e as duas seções vêm depois da boleta.
     """
     if any((leg.ativo, leg.vencimento) != (chain.ativo, chain.vencimento)
            for leg in ticket.pernas):
@@ -65,12 +69,15 @@ def desk_body(chain: ChainView, ticket: TicketView, before: str = "", after: str
     label = f"Boleta {ticket.boleta} · {ticket.rotulo}"
     return "".join((
         f'<nav aria-label="Seções da Mesa"><a href="#{CHAIN_ID}">Cadeia</a>',
-        f'<a href="#{TICKET_ID}">{escape(label)}</a></nav>',
+        f'<a href="#{TICKET_ID}">{escape(label)}</a>',
+        "" if ledger is None else (f'<a href="#{POSITIONS_ID}">Posições</a>'
+                                   f'<a href="#{RECEIPT_ID}">Recibo</a>'), "</nav>",
         f'<section id="{CHAIN_ID}"><h2>Cadeia {escape(chain.ativo)}</h2><dl class="meta">',
         chain_items(chain, PREFIX), "</dl>",
         chain_table(chain, marks, PREFIX, OFFERS if pick else None), outside,
         f'</section><section id="{TICKET_ID}">', before, ticket_body(ticket), after,
-        "</section>"))
+        "</section>", "" if ledger is None else
+        positions_body(ledger.positions) + receipt_body(ledger.receipt)))
 
 
 def render_desk(chain: ChainView, ticket: TicketView) -> str:
