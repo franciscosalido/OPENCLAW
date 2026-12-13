@@ -23,6 +23,8 @@ FILES_SHA = {
         "a128d4bf604ae43bcbb9eba6ea452eebf78e2a2efc729a549bae9d6242cb7a5c",
     "mesa_montagem.roteiro.json":
         "4385e95da0d5852e93e19bddaac896849ce2ab50b018ff5542ba950f9fdbe74c",
+    "mesa_parcial.replay.json": "55076c67d1024ecf4b979f10b6af771569adefce26f39b4891443de54a415b18",
+    "mesa_parcial.roteiro.json": "7c595b804c7645230e06150bf1a9d5e3828ed7f1daa493a36eb14cb5c7b33d59",
 }
 OLD = "mesa_antiga"
 DIGEST = "fd1fa10e0dd41478b2a52e17d237a06c4e41f59042e6ae0ff9afd3aadee62d84"

@@ -882,12 +882,15 @@ def test_tm28_two_cancels_in_flight_each_get_their_own_outcome_once(
 def test_tm29_the_watcher_gets_each_view_right_after_the_screen_is_redrawn(
     tmp_path: Path,
 ) -> None:
-    """Quem observa recebe a mesma visão que a tela acabou de mostrar, uma por redesenho."""
+    """Quem observa recebe a visão que a tela acabou de mostrar e a sessão dela, por redesenho."""
     tela = tmp_path / "tela.html"
     seen: list[tuple[TicketView, bool]] = []
+    sessions: list[ReplaySession] = []
 
-    def watch(view: TicketView) -> None:
+    def watch(view: TicketView, session: ReplaySession) -> None:
         seen.append((view, tela.read_text(encoding="utf-8") == render_ticket(view)))
+        sessions.append(session)
+        assert ticket_view(session, "T1", view.instante) == view
 
     said: list[str] = []
     code = main(["--replay", str(FIXTURES / "bova_calmo.replay.json"),
@@ -897,6 +900,7 @@ def test_tm29_the_watcher_gets_each_view_right_after_the_screen_is_redrawn(
                 lines=iter(["avancar", "ajuda", "alterar limite 205", "sair"]),
                 say=said.append, watch=watch)
     assert code == 0 and [same for _, same in seen] == [True, True, True]
+    assert len(sessions) == 3 and sessions[0] is sessions[1] is sessions[2]
     assert [(view.versao, view.instante.second) for view, _ in seen] == [(1, 2), (1, 4), (2, 4)]
     heads = [text.rsplit(" · ", 1)[0] for text in said if text.startswith("T1 · ")]
     assert heads == [f"T1 · Proposta · versão {view.versao} · resumo {view.resumo[:12]} · "
