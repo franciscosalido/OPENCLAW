@@ -1140,6 +1140,26 @@ de decisão antes de dado real (M4).
   `tsc` fixado por lock, JS compilado versionado e teste de que recompilar dá o mesmo arquivo
   e o mesmo hash da CSP; vira ADR, e Node passa a ser requisito do executa. Sem PR até o
   revisor aprovar o supercartão.
+- **MESA-RV — supercartão pronto para o revisor (14/12/2026), sem PR.** Documento no projeto:
+  `claude/derivativos/cards/MESA-RV_SUPERCARD.md`.
+  - **Base e árvores:** base `1025ee9`; vermelho `62f1597`; verde `21df91c`; ramo
+    `feat/mesa-rv-retorno-visivel` (ainda não publicado).
+  - **Escopo (recorte de Francisco):** F1 (faixa «Último pedido» com tabela fechada de tons),
+    F4 (retorno no estado, `formato` 2, via `Turns.heard` → `Board.remember`), F5 (teto lido
+    por `readings` → `engine.gross()`) e o efeito do F3. Script da página em TypeScript
+    (`board.ts` → `board.js` versionado; `typescript` 6.0.3 no lock).
+  - **Medições:** vermelho 86 falhas / 45 testes, 0 erros; verde 1.514; 29/29 mutantes;
+    suíte num clone 12.528/16.
+  - **Ensaio:** passo mac de verdade 80/80 `ACEITE_MAC=OK`; 21 casos e 33 rodadas, 0 erros.
+  - **Critique depois:** H1 2→3 e H9 1→3. Documento:
+    `claude/derivativos/MESA_RV_CRITIQUE_DEPOIS_2026-12-14.md`.
+  - **Executa:** `3e8262f8…29ae`; precisa de node ≥ 18 no Mac e no contêiner.
+  - **ADR-0030:** minuta em `claude/derivativos/ADR-0030_MINUTA_MESA_TYPESCRIPT.md`, em PR
+    próprio de autoria de Francisco.
+  - **Prova humana:** prompt de 6 passos em `claude/derivativos/cards/MESA-RV_PROVA_HUMANA_PROMPT.md`.
+  - **Entrega no Mac/OKF local pendente:** o computador saiu da ponte; há um pacote único
+    `MESA-RV_entrega.tgz` (`410a49fc…b8bc`). Ordem: revisor → GO → entrega no Mac →
+    implementador roda o executa → prova humana 6/6.
 - **Registrado para o MESA-05B (achados 1 e 2 do revisor, reproduzidos pelo planejador):**
   **(1) prender por teste a trava da fila.** Trocar `with self._gate:` por nada em `Turns.ask`
   (linha 47 de `desk/turns.py`) ou em `Turns._feed` (linha 70) passa nos 467 testes da Mesa;
